@@ -1,0 +1,14 @@
+{
+  "name": "one-more-hand",
+  "version": "1.0.0",
+  "description": "Cyberpunk multiplayer blackjack with body horror mechanics",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node server/index.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "ws": "^8.18.0"
+  }
+}

@@ -1,0 +1,314 @@
+/* ============================================================
+   shop.css — Black Market Shop Styles for One More Hand
+   ============================================================ */
+
+/* ── Shop Overlay ───────────────────────────────────────────── */
+#shop-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(7, 7, 13, 0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s;
+  backdrop-filter: blur(8px);
+}
+
+#shop-overlay.visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ── Shop Container ─────────────────────────────────────────── */
+.shop-container {
+  width: min(95vw, 800px);
+  max-height: 85vh;
+  background: var(--bg-surface);
+  border: 1px solid rgba(0, 240, 255, 0.15);
+  border-radius: 20px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 0 60px rgba(0, 240, 255, 0.08), 0 20px 60px rgba(0, 0, 0, 0.5);
+  animation: slideUp 0.4s ease;
+}
+
+/* ── Shop Header ────────────────────────────────────────────── */
+.shop-header {
+  padding: 20px 24px;
+  border-bottom: 1px solid rgba(0, 240, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(14, 14, 26, 0.5);
+}
+
+.shop-title {
+  font-family: var(--font-heading);
+  font-size: 1.4rem;
+  color: var(--color-danger);
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  text-shadow: 0 0 20px rgba(239, 68, 68, 0.5);
+  position: relative;
+}
+
+.shop-title::before,
+.shop-title::after {
+  content: attr(data-text);
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0.6;
+}
+
+.shop-title::before {
+  animation: glitchText 3s infinite;
+  color: var(--color-primary);
+  clip-path: inset(0 0 65% 0);
+}
+
+.shop-title::after {
+  animation: glitchText 3s 0.15s infinite reverse;
+  color: var(--color-secondary);
+  clip-path: inset(65% 0 0 0);
+}
+
+#shop-money {
+  font-family: var(--font-heading);
+  font-size: 1.1rem;
+  color: var(--color-success);
+  text-shadow: 0 0 15px rgba(34, 197, 94, 0.4);
+}
+
+#shop-close {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: transparent;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: var(--color-danger);
+  font-size: 1.2rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+#shop-close:hover {
+  background: rgba(239, 68, 68, 0.15);
+  border-color: var(--color-danger);
+}
+
+/* ── Shop Tabs ──────────────────────────────────────────────── */
+#shop-tabs {
+  display: flex;
+  border-bottom: 1px solid rgba(0, 240, 255, 0.08);
+  background: rgba(14, 14, 26, 0.3);
+}
+
+.shop-tab {
+  flex: 1;
+  padding: 12px 16px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--text-muted);
+  font-family: var(--font-heading);
+  font-size: 0.65rem;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.shop-tab:hover {
+  color: var(--text-primary);
+  background: rgba(0, 240, 255, 0.03);
+}
+
+.shop-tab.active {
+  color: var(--color-primary);
+  border-bottom-color: var(--color-primary);
+  text-shadow: 0 0 10px rgba(0, 240, 255, 0.5);
+}
+
+/* ── Shop Content ───────────────────────────────────────────── */
+#shop-content {
+  padding: 20px;
+  overflow-y: auto;
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 14px;
+  align-content: start;
+}
+
+/* ── Shop Item Card ─────────────────────────────────────────── */
+.shop-item {
+  background: var(--bg-card);
+  border: 1px solid rgba(0, 240, 255, 0.1);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: all 0.3s;
+  position: relative;
+  overflow: hidden;
+}
+
+.shop-item::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 200%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(0, 240, 255, 0.03), transparent);
+  animation: holographic 4s linear infinite;
+}
+
+.shop-item:hover {
+  border-color: rgba(0, 240, 255, 0.3);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+.shop-item.disabled {
+  opacity: 0.4;
+  filter: grayscale(60%);
+  pointer-events: none;
+}
+
+.shop-item.owned {
+  border-color: rgba(34, 197, 94, 0.3);
+}
+
+.shop-item .item-name {
+  font-family: var(--font-heading);
+  font-size: 0.75rem;
+  color: var(--color-primary);
+  letter-spacing: 1px;
+}
+
+.shop-item .item-price {
+  font-family: var(--font-body);
+  font-size: 1rem;
+  color: var(--color-warning);
+}
+
+.shop-item .item-desc {
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.shop-item .item-status {
+  font-family: var(--font-body);
+  font-size: 0.65rem;
+  padding: 3px 8px;
+  border-radius: 4px;
+  display: inline-block;
+  width: fit-content;
+}
+
+.item-status.available {
+  background: rgba(34, 197, 94, 0.1);
+  color: var(--color-success);
+  border: 1px solid rgba(34, 197, 94, 0.2);
+}
+
+.item-status.owned {
+  background: rgba(0, 240, 255, 0.1);
+  color: var(--color-primary);
+  border: 1px solid rgba(0, 240, 255, 0.2);
+}
+
+.item-status.cant-afford {
+  background: rgba(239, 68, 68, 0.1);
+  color: var(--color-danger);
+  border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+.item-status.requires {
+  background: rgba(245, 158, 11, 0.1);
+  color: var(--color-warning);
+  border: 1px solid rgba(245, 158, 11, 0.2);
+}
+
+.shop-item .item-btn {
+  margin-top: auto;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: transparent;
+  border: 1px solid rgba(0, 240, 255, 0.3);
+  color: var(--color-primary);
+  font-family: var(--font-heading);
+  font-size: 0.65rem;
+  letter-spacing: 2px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.shop-item .item-btn:hover {
+  background: rgba(0, 240, 255, 0.1);
+}
+
+.shop-item .item-btn.sell-btn {
+  border-color: rgba(239, 68, 68, 0.4);
+  color: var(--color-danger);
+}
+
+.shop-item .item-btn.sell-btn:hover {
+  background: rgba(239, 68, 68, 0.15);
+}
+
+.shop-item .item-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+/* ── Neural Items Special Style ─────────────────────────────── */
+.shop-item.neural {
+  border-color: rgba(139, 92, 246, 0.2);
+}
+
+.shop-item.neural .item-name {
+  color: var(--color-accent);
+}
+
+.shop-item.neural::before {
+  background: linear-gradient(90deg, transparent, rgba(139, 92, 246, 0.03), transparent);
+}
+
+/* ── Shop Ready Button ──────────────────────────────────────── */
+.shop-footer {
+  padding: 16px 24px;
+  border-top: 1px solid rgba(0, 240, 255, 0.1);
+  display: flex;
+  justify-content: center;
+  background: rgba(14, 14, 26, 0.3);
+}
+
+#btn-ready-next {
+  padding: 12px 40px;
+  font-family: var(--font-heading);
+  font-size: 0.8rem;
+  letter-spacing: 3px;
+}
+
+/* ── Responsive ─────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .shop-container { width: 98vw; max-height: 92vh; border-radius: 12px; }
+  .shop-header { padding: 14px 16px; }
+  .shop-title { font-size: 1rem; }
+  #shop-content { padding: 12px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .shop-item { padding: 12px; }
+  .shop-tab { padding: 10px 8px; font-size: 0.55rem; }
+}

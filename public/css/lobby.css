@@ -1,0 +1,578 @@
+/* ============================================================
+   ONE MORE HAND — Lobby / Landing Page Styles
+   Create & Join room, waiting room, player list
+   ============================================================ */
+
+/* ── Lobby Layout ───────────────────────────────────────────── */
+.lobby {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: var(--space-xl);
+  position: relative;
+}
+
+
+/* ── Game Title — Glitch Effect ──────────────────────────────── */
+.lobby-title {
+  font-family: var(--font-heading);
+  font-size: clamp(2.5rem, 6vw, 4.5rem);
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--color-primary);
+  text-shadow:
+    0 0 10px var(--color-primary),
+    0 0 30px rgba(0,240,255,.4),
+    0 0 60px rgba(0,240,255,.2);
+  position: relative;
+  margin-bottom: var(--space-sm);
+  text-align: center;
+}
+
+/* Glitch pseudo-layers */
+.lobby-title::before,
+.lobby-title::after {
+  content: attr(data-text);
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  overflow: hidden;
+}
+
+.lobby-title::before {
+  color: var(--color-secondary);
+  animation: glitchText 4s infinite linear;
+  text-shadow:
+    0 0 10px var(--color-secondary),
+    0 0 30px rgba(255,0,170,.3);
+  z-index: -1;
+}
+
+.lobby-title::after {
+  color: var(--color-accent);
+  animation: glitchText2 4s infinite linear;
+  animation-delay: 0.15s;
+  text-shadow:
+    0 0 10px var(--color-accent),
+    0 0 30px rgba(139,92,246,.3);
+  z-index: -2;
+}
+
+/* Subtitle */
+.lobby-subtitle {
+  font-family: var(--font-body);
+  font-size: clamp(0.75rem, 1.5vw, 1rem);
+  color: var(--color-text-muted);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  margin-bottom: var(--space-3xl);
+  text-align: center;
+}
+
+
+/* ── Name Input Section ─────────────────────────────────────── */
+.lobby-name-section {
+  width: 100%;
+  max-width: 420px;
+  margin-bottom: var(--space-2xl);
+  text-align: center;
+}
+
+.lobby-name-section label {
+  display: block;
+  font-family: var(--font-heading);
+  font-size: 0.7rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  margin-bottom: var(--space-sm);
+}
+
+.lobby-name-input {
+  width: 100%;
+  padding: 0.9rem 1.2rem;
+  font-family: var(--font-body);
+  font-size: 1.1rem;
+  color: var(--color-primary);
+  background: var(--color-surface);
+  border: 1px solid rgba(0,240,255,.2);
+  border-radius: var(--radius-sm);
+  text-align: center;
+  letter-spacing: 0.1em;
+  outline: none;
+  transition: all var(--transition-base);
+}
+
+.lobby-name-input::placeholder {
+  color: var(--color-text-muted);
+  opacity: 0.5;
+}
+
+.lobby-name-input:focus {
+  border-color: var(--color-primary);
+  box-shadow:
+    0 0 10px rgba(0,240,255,.25),
+    inset 0 0 10px rgba(0,240,255,.05);
+}
+
+
+/* ── Lobby Panels Container ─────────────────────────────────── */
+.lobby-panels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-xl);
+  width: 100%;
+  max-width: 720px;
+  margin-bottom: var(--space-2xl);
+}
+
+@media (max-width: 640px) {
+  .lobby-panels {
+    grid-template-columns: 1fr;
+    max-width: 400px;
+  }
+}
+
+
+/* ── Individual Panel ───────────────────────────────────────── */
+.lobby-panel {
+  background: rgba(14, 14, 26, 0.65);
+  backdrop-filter: blur(20px) saturate(1.3);
+  -webkit-backdrop-filter: blur(20px) saturate(1.3);
+  border: 1px solid rgba(0, 240, 255, 0.1);
+  border-radius: var(--radius-lg);
+  padding: var(--space-xl) var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-lg);
+  position: relative;
+  overflow: hidden;
+  transition: border-color var(--transition-base), box-shadow var(--transition-base);
+}
+
+.lobby-panel:hover {
+  border-color: rgba(0,240,255,.25);
+  box-shadow: 0 0 25px rgba(0,240,255,.08);
+}
+
+/* Decorative corner accent */
+.lobby-panel::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 60px;
+  height: 60px;
+  border-top: 2px solid var(--color-primary);
+  border-left: 2px solid var(--color-primary);
+  border-radius: var(--radius-lg) 0 0 0;
+  opacity: 0.4;
+}
+.lobby-panel::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 60px;
+  height: 60px;
+  border-bottom: 2px solid var(--color-primary);
+  border-right: 2px solid var(--color-primary);
+  border-radius: 0 0 var(--radius-lg) 0;
+  opacity: 0.4;
+}
+
+.lobby-panel__title {
+  font-family: var(--font-heading);
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  color: var(--color-primary);
+  text-shadow: 0 0 8px rgba(0,240,255,.3);
+}
+
+.lobby-panel__title--secondary {
+  color: var(--color-secondary);
+  text-shadow: 0 0 8px rgba(255,0,170,.3);
+}
+
+
+/* ── Room Code Input (Join Panel) ───────────────────────────── */
+.room-code-input {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  font-family: var(--font-body);
+  font-size: 1.2rem;
+  color: var(--color-secondary);
+  background: var(--color-surface);
+  border: 1px solid rgba(255,0,170,.2);
+  border-radius: var(--radius-sm);
+  text-align: center;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  outline: none;
+  transition: all var(--transition-base);
+}
+
+.room-code-input::placeholder {
+  color: var(--color-text-muted);
+  opacity: 0.4;
+  letter-spacing: 0.15em;
+}
+
+.room-code-input:focus {
+  border-color: var(--color-secondary);
+  box-shadow:
+    0 0 10px rgba(255,0,170,.25),
+    inset 0 0 10px rgba(255,0,170,.05);
+}
+
+
+/* ── Lobby Action Buttons ───────────────────────────────────── */
+.lobby-btn {
+  width: 100%;
+  padding: 0.85rem 1.5rem;
+  font-family: var(--font-heading);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  position: relative;
+  overflow: hidden;
+  transition: all var(--transition-base);
+}
+
+.lobby-btn--create {
+  color: var(--color-primary);
+  background: rgba(0,240,255,.06);
+  border: 1px solid var(--color-primary);
+  box-shadow: 0 0 8px rgba(0,240,255,.15);
+}
+
+.lobby-btn--create:hover {
+  background: rgba(0,240,255,.12);
+  box-shadow: var(--glow-primary);
+  transform: translateY(-2px);
+}
+
+.lobby-btn--create:active {
+  transform: translateY(1px);
+}
+
+.lobby-btn--join {
+  color: var(--color-secondary);
+  background: rgba(255,0,170,.06);
+  border: 1px solid var(--color-secondary);
+  box-shadow: 0 0 8px rgba(255,0,170,.15);
+}
+
+.lobby-btn--join:hover {
+  background: rgba(255,0,170,.12);
+  box-shadow: var(--glow-secondary);
+  transform: translateY(-2px);
+}
+
+.lobby-btn--join:active {
+  transform: translateY(1px);
+}
+
+/* Sweep effect on buttons */
+.lobby-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, transparent 30%, rgba(255,255,255,.06) 50%, transparent 70%);
+  transform: translateX(-100%);
+  transition: transform 0.6s ease;
+}
+.lobby-btn:hover::before {
+  transform: translateX(100%);
+}
+
+
+/* ── Waiting Room Panel ─────────────────────────────────────── */
+.waiting-room {
+  width: 100%;
+  max-width: 520px;
+  background: rgba(14, 14, 26, 0.75);
+  backdrop-filter: blur(20px) saturate(1.3);
+  -webkit-backdrop-filter: blur(20px) saturate(1.3);
+  border: 1px solid rgba(0,240,255,.12);
+  border-radius: var(--radius-lg);
+  padding: var(--space-xl);
+  animation: slideUp 0.5s ease both;
+}
+
+.waiting-room__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-lg);
+  padding-bottom: var(--space-md);
+  border-bottom: 1px solid rgba(0,240,255,.1);
+}
+
+.waiting-room__title {
+  font-family: var(--font-heading);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--color-primary);
+}
+
+
+/* ── Room Code Display ──────────────────────────────────────── */
+.room-code-display {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.room-code-value {
+  font-family: var(--font-body);
+  font-size: 1.1rem;
+  color: var(--color-primary);
+  letter-spacing: 0.2em;
+  background: var(--color-surface);
+  padding: 0.3rem 0.8rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(0,240,255,.15);
+}
+
+.room-code-copy-btn {
+  background: transparent;
+  border: 1px solid rgba(0,240,255,.2);
+  color: var(--color-text-muted);
+  padding: 0.3rem 0.6rem;
+  font-size: 0.65rem;
+  font-family: var(--font-heading);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.room-code-copy-btn:hover {
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+
+/* ── Player List (Waiting Room) ─────────────────────────────── */
+.player-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-xl);
+}
+
+.player-slot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: 0.7rem 1rem;
+  background: var(--color-surface);
+  border: 1px solid rgba(0,240,255,.08);
+  border-radius: var(--radius-md);
+  transition: all var(--transition-base);
+  min-height: 52px;
+}
+
+.player-slot--occupied {
+  border-color: rgba(0,240,255,.2);
+}
+
+.player-slot--empty {
+  border-style: dashed;
+  border-color: rgba(100,116,139,.2);
+  opacity: 0.5;
+}
+
+/* Player avatar placeholder — cyberpunk silhouette */
+.player-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--color-card-bg);
+  border: 1px solid rgba(0,240,255,.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex-shrink: 0;
+}
+
+/* Simple cyberpunk head silhouette via CSS */
+.player-avatar::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  background: linear-gradient(135deg, var(--color-primary) 40%, transparent 40%);
+  border-radius: 50% 50% 50% 10%;
+  opacity: 0.5;
+}
+
+.player-avatar--occupied::before {
+  opacity: 1;
+  background: linear-gradient(135deg, var(--color-primary) 50%, var(--color-accent) 50%);
+}
+
+.player-slot__name {
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  color: var(--color-text);
+  flex: 1;
+}
+
+.player-slot__name--empty {
+  color: var(--color-text-muted);
+  font-style: italic;
+  opacity: 0.5;
+}
+
+/* Status dot */
+.player-slot__status {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.player-slot__status--connected {
+  background: var(--color-success);
+  box-shadow: 0 0 6px var(--color-success);
+  animation: pulse 2s ease-in-out infinite;
+}
+
+.player-slot__status--ready {
+  background: var(--color-primary);
+  box-shadow: 0 0 6px var(--color-primary);
+}
+
+.player-slot__status--empty {
+  background: var(--color-text-muted);
+  opacity: 0.3;
+}
+
+/* Seat number badge */
+.player-slot__seat {
+  font-family: var(--font-heading);
+  font-size: 0.55rem;
+  color: var(--color-text-muted);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  min-width: 20px;
+}
+
+
+/* ── Start Game Button ──────────────────────────────────────── */
+.start-game-btn {
+  width: 100%;
+  padding: 1rem 2rem;
+  font-family: var(--font-heading);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--color-bg);
+  background: var(--color-primary);
+  border: 2px solid var(--color-primary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  box-shadow: var(--glow-primary);
+  transition: all var(--transition-base);
+}
+
+.start-game-btn:hover {
+  background: #33f5ff;
+  box-shadow:
+    0 0 15px var(--color-primary),
+    0 0 40px rgba(0,240,255,.3);
+  transform: translateY(-2px);
+}
+
+.start-game-btn:active {
+  transform: translateY(1px);
+}
+
+.start-game-btn:disabled {
+  background: var(--color-text-muted);
+  border-color: var(--color-text-muted);
+  color: var(--color-bg);
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+
+/* ── Footer ─────────────────────────────────────────────────── */
+.lobby-footer {
+  margin-top: var(--space-3xl);
+  text-align: center;
+}
+
+.lobby-footer__text {
+  font-size: 0.7rem;
+  color: var(--color-text-muted);
+  letter-spacing: 0.1em;
+  opacity: 0.4;
+  line-height: 1.8;
+}
+
+.lobby-footer__text span {
+  color: var(--color-danger);
+  opacity: 0.8;
+}
+
+
+/* ── Error Message ──────────────────────────────────────────── */
+.lobby-error {
+  width: 100%;
+  max-width: 520px;
+  padding: 0.75rem 1rem;
+  background: rgba(239,68,68,.08);
+  border: 1px solid rgba(239,68,68,.3);
+  border-radius: var(--radius-sm);
+  color: var(--color-danger);
+  font-size: 0.8rem;
+  text-align: center;
+  animation: fadeIn 0.3s ease;
+}
+
+
+/* ── Connection Status ──────────────────────────────────────── */
+.connection-status {
+  position: fixed;
+  top: var(--space-md);
+  right: var(--space-md);
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: 0.65rem;
+  color: var(--color-text-muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-family: var(--font-heading);
+}
+
+.connection-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-danger);
+  transition: background var(--transition-base);
+}
+
+.connection-dot--connected {
+  background: var(--color-success);
+  box-shadow: 0 0 6px var(--color-success);
+}

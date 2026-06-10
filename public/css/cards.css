@@ -1,0 +1,359 @@
+/* ============================================================
+   ONE MORE HAND — Pure CSS Playing Cards
+   Cyberpunk-styled cards with 3D flip, deal, and drop effects
+   ============================================================ */
+
+/* ── Card Dimensions & Container ────────────────────────────── */
+:root {
+  --card-width:  70px;
+  --card-height: 100px;
+  --card-radius: 6px;
+  --card-width-sm:  50px;
+  --card-height-sm: 72px;
+}
+
+/* Perspective wrapper for 3D transforms */
+.card-wrapper {
+  width: var(--card-width);
+  height: var(--card-height);
+  perspective: 800px;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.card-wrapper--sm {
+  width: var(--card-width-sm);
+  height: var(--card-height-sm);
+}
+
+
+/* ── Card (inner flip container) ────────────────────────────── */
+.card {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(.4,.2,.2,1);
+  cursor: default;
+}
+
+/* Face-down state: show the back */
+.card--facedown {
+  transform: rotateY(180deg);
+}
+
+/* Deal animation */
+.card--dealing {
+  animation: cardDeal 0.5s cubic-bezier(.22,.68,.36,1) both;
+}
+
+/* Drop animation (arm malfunction) */
+.card--dropping {
+  animation: cardDrop 0.8s ease-in both;
+}
+
+/* Reveal flash when card is shown */
+.card--revealed {
+  animation: cardRevealFlash 0.6s ease both;
+}
+
+
+/* ── Card Face (front) ──────────────────────────────────────── */
+.card__face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  border-radius: var(--card-radius);
+  display: flex;
+  flex-direction: column;
+  padding: 4px 5px;
+  overflow: hidden;
+}
+
+.card__front {
+  background: linear-gradient(145deg, #1a1a2e, #16162a);
+  border: 1px solid rgba(0,240,255,.15);
+  box-shadow:
+    0 2px 8px rgba(0,0,0,.4),
+    inset 0 1px 0 rgba(255,255,255,.04);
+}
+
+
+/* ── Card Back ──────────────────────────────────────────────── */
+.card__back {
+  transform: rotateY(180deg);
+  background: var(--color-card-bg);
+  border: 1px solid rgba(0,240,255,.25);
+  box-shadow:
+    0 2px 8px rgba(0,0,0,.4),
+    inset 0 0 15px rgba(0,240,255,.05);
+
+  /* Circuit board pattern using CSS gradients */
+  background-image:
+    /* horizontal traces */
+    repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 8px,
+      rgba(0,240,255,.06) 8px,
+      rgba(0,240,255,.06) 9px
+    ),
+    /* vertical traces */
+    repeating-linear-gradient(
+      90deg,
+      transparent,
+      transparent 8px,
+      rgba(0,240,255,.06) 8px,
+      rgba(0,240,255,.06) 9px
+    ),
+    /* junction dots — subtle grid pattern */
+    radial-gradient(
+      circle 1px at 9px 9px,
+      rgba(0,240,255,.15) 50%,
+      transparent 50%
+    );
+  background-size: 18px 18px, 18px 18px, 18px 18px;
+  background-color: var(--color-card-bg);
+}
+
+/* Central emblem on card back */
+.card__back::after {
+  content: '♠';
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+  color: var(--color-primary);
+  opacity: 0.25;
+  text-shadow: 0 0 10px var(--color-primary);
+}
+
+.card-wrapper--sm .card__back::after {
+  font-size: 1rem;
+}
+
+
+/* ── Suit Colors — Cyberpunk Twist ──────────────────────────── */
+.card--hearts,
+.card--diamonds {
+  --suit-color: #ff3366;   /* neon red */
+  --suit-glow: 0 0 6px rgba(255,51,102,.4);
+}
+
+.card--clubs,
+.card--spades {
+  --suit-color: #00f0ff;   /* neon cyan */
+  --suit-glow: 0 0 6px rgba(0,240,255,.4);
+}
+
+
+/* ── Card Rank & Suit Layout ────────────────────────────────── */
+
+/* Top-left corner: rank + small suit */
+.card__corner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+}
+
+.card__corner--top {
+  align-self: flex-start;
+}
+
+.card__corner--bottom {
+  align-self: flex-end;
+  transform: rotate(180deg);
+  margin-top: auto;
+}
+
+.card__rank {
+  font-family: var(--font-heading);
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--suit-color);
+  text-shadow: var(--suit-glow);
+  line-height: 1.1;
+}
+
+.card__suit-small {
+  font-size: 0.6rem;
+  color: var(--suit-color);
+  line-height: 1;
+  text-shadow: var(--suit-glow);
+}
+
+/* Center suit */
+.card__suit-center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 1.6rem;
+  color: var(--suit-color);
+  text-shadow: var(--suit-glow);
+  opacity: 0.9;
+}
+
+/* Small card adjustments */
+.card-wrapper--sm .card__rank {
+  font-size: 0.6rem;
+}
+.card-wrapper--sm .card__suit-small {
+  font-size: 0.45rem;
+}
+.card-wrapper--sm .card__suit-center {
+  font-size: 1rem;
+}
+.card-wrapper--sm .card__face {
+  padding: 3px 4px;
+}
+
+
+/* ── Face Cards (J, Q, K) Special Styling ───────────────────── */
+.card--face-card .card__suit-center {
+  font-size: 1.2rem;
+  opacity: 0.6;
+}
+
+.card--face-card .card__face-icon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-family: var(--font-heading);
+  font-size: 1.2rem;
+  font-weight: 900;
+  color: var(--suit-color);
+  text-shadow: var(--suit-glow);
+}
+
+
+/* ── Card Slot (empty placeholder) ──────────────────────────── */
+.card-slot {
+  width: var(--card-width);
+  height: var(--card-height);
+  border: 1px dashed rgba(0,240,255,.15);
+  border-radius: var(--card-radius);
+  background: rgba(0,240,255,.02);
+  flex-shrink: 0;
+}
+
+.card-slot--sm {
+  width: var(--card-width-sm);
+  height: var(--card-height-sm);
+}
+
+
+/* ── Hover Effects ──────────────────────────────────────────── */
+.card-wrapper:hover .card__front {
+  box-shadow:
+    0 4px 16px rgba(0,0,0,.5),
+    0 0 12px rgba(0,240,255,.15);
+}
+
+.card-wrapper:hover .card {
+  transform: translateY(-4px);
+}
+
+.card-wrapper--sm:hover .card {
+  transform: translateY(-2px);
+}
+
+/* Face-down cards don't elevate on hover */
+.card--facedown:hover {
+  transform: rotateY(180deg) translateY(0);
+}
+
+
+/* ── Hand Layout ────────────────────────────────────────────── */
+.hand {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+
+/* Overlapping cards for a fan effect */
+.hand--overlap .card-wrapper {
+  margin-left: -15px;
+}
+.hand--overlap .card-wrapper:first-child {
+  margin-left: 0;
+}
+
+.hand--overlap-sm .card-wrapper {
+  margin-left: -12px;
+}
+.hand--overlap-sm .card-wrapper:first-child {
+  margin-left: 0;
+}
+
+/* Stagger slight rotation for natural look */
+.hand--fan .card-wrapper:nth-child(1) { transform: rotate(-4deg); }
+.hand--fan .card-wrapper:nth-child(2) { transform: rotate(-1deg); }
+.hand--fan .card-wrapper:nth-child(3) { transform: rotate(1deg); }
+.hand--fan .card-wrapper:nth-child(4) { transform: rotate(3deg); }
+.hand--fan .card-wrapper:nth-child(5) { transform: rotate(5deg); }
+
+
+/* ── Deck (stack of face-down cards) ────────────────────────── */
+.deck {
+  position: relative;
+  width: var(--card-width);
+  height: var(--card-height);
+}
+
+/* Stack shadow layers */
+.deck::before,
+.deck::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--card-radius);
+  background: var(--color-card-bg);
+  border: 1px solid rgba(0,240,255,.1);
+}
+
+.deck::before {
+  transform: translate(2px, 2px);
+  z-index: -1;
+}
+
+.deck::after {
+  transform: translate(4px, 4px);
+  z-index: -2;
+  opacity: 0.7;
+}
+
+
+/* ── Hand Score Display ─────────────────────────────────────── */
+.hand-score {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.15rem 0.5rem;
+  font-family: var(--font-heading);
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--color-primary);
+  background: rgba(0,240,255,.08);
+  border: 1px solid rgba(0,240,255,.2);
+  border-radius: var(--radius-full);
+  margin-top: var(--space-xs);
+  letter-spacing: 0.08em;
+}
+
+.hand-score--bust {
+  color: var(--color-danger);
+  border-color: rgba(239,68,68,.3);
+  background: rgba(239,68,68,.08);
+}
+
+.hand-score--blackjack {
+  color: var(--color-toxic);
+  border-color: rgba(57,255,20,.3);
+  background: rgba(57,255,20,.08);
+  text-shadow: var(--glow-toxic);
+}

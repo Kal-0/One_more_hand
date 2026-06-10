@@ -1,0 +1,503 @@
+/* ============================================================
+   ONE MORE HAND — Keyframe Animations
+   All animations used throughout the game
+   ============================================================ */
+
+/* ── Glitch Text Effect ─────────────────────────────────────── 
+   Two-layer clip-path jitter that simulates broken CRT text */
+@keyframes glitchText {
+  0%, 100% {
+    clip-path: inset(0 0 0 0);
+    transform: translate(0);
+  }
+  5% {
+    clip-path: inset(20% 0 60% 0);
+    transform: translate(-3px, 1px);
+  }
+  10% {
+    clip-path: inset(50% 0 20% 0);
+    transform: translate(3px, -1px);
+  }
+  15% {
+    clip-path: inset(10% 0 70% 0);
+    transform: translate(-2px, 2px);
+  }
+  20% {
+    clip-path: inset(80% 0 5% 0);
+    transform: translate(1px, -2px);
+  }
+  25%, 100% {
+    clip-path: inset(0 0 0 0);
+    transform: translate(0);
+  }
+}
+
+/* Secondary glitch layer with color shift */
+@keyframes glitchText2 {
+  0%, 100% {
+    clip-path: inset(0 0 0 0);
+    transform: translate(0);
+  }
+  7% {
+    clip-path: inset(70% 0 10% 0);
+    transform: translate(4px, -1px);
+  }
+  12% {
+    clip-path: inset(15% 0 65% 0);
+    transform: translate(-4px, 2px);
+  }
+  17% {
+    clip-path: inset(40% 0 30% 0);
+    transform: translate(2px, 1px);
+  }
+  22% {
+    clip-path: inset(5% 0 85% 0);
+    transform: translate(-1px, -2px);
+  }
+  27%, 100% {
+    clip-path: inset(0 0 0 0);
+    transform: translate(0);
+  }
+}
+
+
+/* ── Neon Pulse ─────────────────────────────────────────────── 
+   Oscillates neon glow intensity for living-light effect */
+@keyframes neonPulse {
+  0%, 100% {
+    text-shadow:
+      0 0 7px currentColor,
+      0 0 20px currentColor,
+      0 0 40px currentColor;
+    opacity: 1;
+  }
+  50% {
+    text-shadow:
+      0 0 4px currentColor,
+      0 0 12px currentColor,
+      0 0 25px currentColor;
+    opacity: 0.85;
+  }
+}
+
+@keyframes neonPulseBox {
+  0%, 100% {
+    box-shadow:
+      0 0 5px currentColor,
+      0 0 15px currentColor,
+      inset 0 0 5px rgba(0,240,255,.05);
+  }
+  50% {
+    box-shadow:
+      0 0 10px currentColor,
+      0 0 30px currentColor,
+      0 0 50px currentColor,
+      inset 0 0 10px rgba(0,240,255,.1);
+  }
+}
+
+
+/* ── Scanlines ──────────────────────────────────────────────── 
+   Slowly moving scanlines for CRT monitor effect */
+@keyframes scanlines {
+  0%   { background-position: 0 0; }
+  100% { background-position: 0 100vh; }
+}
+
+
+/* ── Heartbeat ──────────────────────────────────────────────── 
+   Scale pulse for ultrasonic hearing debuff indicator */
+@keyframes heartbeat {
+  0%, 100% { transform: scale(1); }
+  14%      { transform: scale(1.12); }
+  28%      { transform: scale(1); }
+  42%      { transform: scale(1.08); }
+  56%      { transform: scale(1); }
+}
+
+
+/* ── Card Deal ──────────────────────────────────────────────── 
+   Card slides from deck center to player position */
+@keyframes cardDeal {
+  0% {
+    opacity: 0;
+    transform: translate(var(--deal-from-x, 0), var(--deal-from-y, -200px)) scale(0.5) rotate(10deg);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(0, -10px) scale(1.02) rotate(-2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1) rotate(0deg);
+  }
+}
+
+
+/* ── Card Flip ──────────────────────────────────────────────── 
+   3D Y-axis rotation to reveal card face */
+@keyframes cardFlip {
+  0%   { transform: perspective(800px) rotateY(0deg); }
+  100% { transform: perspective(800px) rotateY(180deg); }
+}
+
+@keyframes cardFlipReverse {
+  0%   { transform: perspective(800px) rotateY(180deg); }
+  100% { transform: perspective(800px) rotateY(0deg); }
+}
+
+
+/* ── Card Drop (Arm Malfunction) ────────────────────────────── 
+   Card falls with rotation — gravity feel */
+@keyframes cardDrop {
+  0% {
+    transform: translateY(0) rotate(0deg);
+    opacity: 1;
+  }
+  30% {
+    transform: translateY(30px) rotate(15deg);
+    opacity: 1;
+  }
+  70% {
+    transform: translateY(120px) rotate(-25deg);
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateY(250px) rotate(45deg);
+    opacity: 0;
+  }
+}
+
+
+/* ── Fade In / Out ──────────────────────────────────────────── */
+@keyframes fadeIn {
+  0%   { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes fadeOut {
+  0%   { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes fadeInUp {
+  0% {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeInDown {
+  0% {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+
+/* ── Slide Up ───────────────────────────────────────────────── 
+   Panel entrance from bottom */
+@keyframes slideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideDown {
+  0% {
+    opacity: 0;
+    transform: translateY(-40px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideInLeft {
+  0% {
+    opacity: 0;
+    transform: translateX(-40px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideInRight {
+  0% {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+
+/* ── Money Count ────────────────────────────────────────────── 
+   Rapid blur for counter animation */
+@keyframes moneyCount {
+  0%   { filter: blur(0); }
+  30%  { filter: blur(2px); }
+  100% { filter: blur(0); }
+}
+
+
+/* ── Death Sequence ─────────────────────────────────────────── 
+   Red flash → glitch → grayscale fade */
+@keyframes deathSequence {
+  0% {
+    filter: saturate(1) brightness(1);
+    opacity: 1;
+  }
+  10% {
+    filter: saturate(3) brightness(2) hue-rotate(-30deg);
+    opacity: 1;
+  }
+  20% {
+    filter: saturate(0.5) brightness(1.5);
+    transform: translate(3px, -2px);
+  }
+  30% {
+    filter: saturate(2) brightness(0.8);
+    transform: translate(-3px, 2px);
+  }
+  50% {
+    filter: saturate(0.2) brightness(0.6);
+    transform: translate(0);
+  }
+  100% {
+    filter: grayscale(1) brightness(0.4);
+    opacity: 0.5;
+  }
+}
+
+
+/* ── Holographic Shimmer ────────────────────────────────────── 
+   Rainbow gradient sweep for item cards */
+@keyframes holographic {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+
+/* ── Timer Urgent ───────────────────────────────────────────── 
+   Pulsing red for low time remaining */
+@keyframes timerUrgent {
+  0%, 100% {
+    color: var(--color-danger);
+    text-shadow: 0 0 5px var(--color-danger);
+    transform: scale(1);
+  }
+  50% {
+    color: #ff6b6b;
+    text-shadow:
+      0 0 10px var(--color-danger),
+      0 0 25px rgba(239,68,68,.5);
+    transform: scale(1.08);
+  }
+}
+
+
+/* ── Pot Glow ───────────────────────────────────────────────── 
+   Glow expansion when money is added to pot */
+@keyframes potGlow {
+  0% {
+    box-shadow: 0 0 5px rgba(0,240,255,.2);
+  }
+  50% {
+    box-shadow:
+      0 0 15px rgba(0,240,255,.4),
+      0 0 40px rgba(0,240,255,.2),
+      0 0 60px rgba(0,240,255,.1);
+  }
+  100% {
+    box-shadow: 0 0 5px rgba(0,240,255,.2);
+  }
+}
+
+
+/* ── Phase Transition ───────────────────────────────────────── 
+   Text zoom + fade for game phase announcements */
+@keyframes phaseTransition {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+    letter-spacing: 0.5em;
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.05);
+    letter-spacing: 0.15em;
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1);
+    letter-spacing: 0.1em;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.2);
+    letter-spacing: 0.3em;
+  }
+}
+
+
+/* ── Shake ──────────────────────────────────────────────────── 
+   Screen/element shake for impact events */
+@keyframes shake {
+  0%, 100% { transform: translate(0, 0); }
+  10%      { transform: translate(-4px, 2px); }
+  20%      { transform: translate(4px, -2px); }
+  30%      { transform: translate(-3px, -1px); }
+  40%      { transform: translate(3px, 1px); }
+  50%      { transform: translate(-2px, 2px); }
+  60%      { transform: translate(2px, -1px); }
+  70%      { transform: translate(-1px, 1px); }
+  80%      { transform: translate(1px, -1px); }
+  90%      { transform: translate(-1px, 0px); }
+}
+
+
+/* ── Warning Flash ──────────────────────────────────────────── 
+   Brief red flash overlay for death/damage */
+@keyframes warningFlash {
+  0%   { opacity: 0; }
+  15%  { opacity: 0.4; }
+  30%  { opacity: 0; }
+  45%  { opacity: 0.25; }
+  60%  { opacity: 0; }
+  100% { opacity: 0; }
+}
+
+
+/* ── Card Reveal Flash ──────────────────────────────────────── 
+   Brief bright glow when card is flipped face-up */
+@keyframes cardRevealFlash {
+  0%   { box-shadow: 0 0 0 transparent; }
+  30%  { box-shadow: 0 0 20px rgba(0,240,255,.6), 0 0 40px rgba(0,240,255,.3); }
+  100% { box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+}
+
+
+/* ── Pulse (generic) ────────────────────────────────────────── */
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.5; }
+}
+
+@keyframes pulseScale {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.05); }
+}
+
+
+/* ── Rotate ─────────────────────────────────────────────────── */
+@keyframes spin {
+  0%   { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+
+/* ── Border Glow Cycle ──────────────────────────────────────── 
+   For active player seat indicator */
+@keyframes borderGlowCycle {
+  0%, 100% {
+    border-color: var(--color-primary);
+    box-shadow:
+      0 0 8px var(--color-primary),
+      0 0 20px rgba(0,240,255,.3),
+      inset 0 0 8px rgba(0,240,255,.05);
+  }
+  33% {
+    border-color: #33f5ff;
+    box-shadow:
+      0 0 15px #33f5ff,
+      0 0 35px rgba(0,240,255,.4),
+      inset 0 0 15px rgba(0,240,255,.08);
+  }
+  66% {
+    border-color: var(--color-primary);
+    box-shadow:
+      0 0 10px var(--color-primary),
+      0 0 25px rgba(0,240,255,.35),
+      inset 0 0 10px rgba(0,240,255,.06);
+  }
+}
+
+
+/* ── Float ──────────────────────────────────────────────────── */
+@keyframes float {
+  0%, 100% { transform: translateY(0px); }
+  50%      { transform: translateY(-6px); }
+}
+
+
+/* ── Typing Cursor ──────────────────────────────────────────── */
+@keyframes blink {
+  0%, 50% { border-color: var(--color-primary); }
+  51%, 100% { border-color: transparent; }
+}
+
+
+/* ── Transaction Flash (Shop) ───────────────────────────────── */
+@keyframes transactionFlash {
+  0%   { background-color: transparent; }
+  20%  { background-color: rgba(0,240,255,.15); }
+  100% { background-color: transparent; }
+}
+
+@keyframes transactionFlashSell {
+  0%   { background-color: transparent; }
+  20%  { background-color: rgba(239,68,68,.15); }
+  100% { background-color: transparent; }
+}
+
+
+/* ── Transition Utility Classes ─────────────────────────────── */
+.transition-all   { transition: all var(--transition-base); }
+.transition-fast  { transition: all var(--transition-fast); }
+.transition-slow  { transition: all var(--transition-slow); }
+.transition-smooth { transition: all var(--transition-smooth); }
+
+/* Animation utility classes */
+.animate-fade-in    { animation: fadeIn 0.4s ease both; }
+.animate-fade-out   { animation: fadeOut 0.4s ease both; }
+.animate-slide-up   { animation: slideUp 0.4s ease both; }
+.animate-slide-down { animation: slideDown 0.4s ease both; }
+.animate-pulse      { animation: pulse 2s ease-in-out infinite; }
+.animate-float      { animation: float 3s ease-in-out infinite; }
+.animate-spin       { animation: spin 1s linear infinite; }
+.animate-shake      { animation: shake 0.5s ease both; }
+.animate-neon-pulse { animation: neonPulse 2s ease-in-out infinite; }
+
+/* Delay utilities */
+.delay-100 { animation-delay: 100ms; }
+.delay-200 { animation-delay: 200ms; }
+.delay-300 { animation-delay: 300ms; }
+.delay-500 { animation-delay: 500ms; }
+.delay-700 { animation-delay: 700ms; }
+.delay-1000 { animation-delay: 1s; }

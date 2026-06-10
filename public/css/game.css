@@ -1,0 +1,732 @@
+/* ============================================================
+   game.css — Main Game Table Styles for One More Hand
+   ============================================================ */
+
+/* ── Game Container ─────────────────────────────────────────── */
+.game-container {
+  width: 100vw;
+  height: 100vh;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-primary);
+}
+
+/* ── Game Table ─────────────────────────────────────────────── */
+#game-table {
+  position: relative;
+  width: min(90vw, 900px);
+  height: min(80vh, 700px);
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse at center, #0d1f12 0%, #0a1a0e 40%, #07120a 100%);
+  border: 2px solid rgba(0, 240, 255, 0.15);
+  box-shadow:
+    0 0 40px rgba(0, 240, 255, 0.05),
+    inset 0 0 60px rgba(0, 0, 0, 0.5),
+    0 20px 60px rgba(0, 0, 0, 0.6);
+  /* Felt texture */
+  background-image:
+    radial-gradient(ellipse at center, transparent 0%, transparent 50%, rgba(0,0,0,0.3) 100%),
+    repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(255,255,255,0.01) 2px, rgba(255,255,255,0.01) 4px);
+}
+
+/* ── Pot Display ────────────────────────────────────────────── */
+#pot-display {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  z-index: 10;
+}
+
+#pot-display .pot-label {
+  font-family: var(--font-heading);
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+#pot-amount {
+  font-family: var(--font-heading);
+  font-size: 1.8rem;
+  color: var(--color-success);
+  text-shadow: 0 0 20px rgba(34, 197, 94, 0.6);
+  transition: all 0.3s ease;
+}
+
+#pot-display.pot-flash #pot-amount {
+  text-shadow: 0 0 40px rgba(34, 197, 94, 1), 0 0 80px rgba(34, 197, 94, 0.5);
+  transform: scale(1.15);
+}
+
+/* ── Player Seats ───────────────────────────────────────────── */
+.player-seat {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.4s ease;
+  min-width: 170px;
+}
+
+/* Position classes */
+.player-seat.seat-bottom {
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.player-seat.seat-right {
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.player-seat.seat-top {
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.player-seat.seat-left {
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.player-seat.is-empty {
+  opacity: 0.15;
+}
+
+/* Player Info */
+.player-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: rgba(14, 14, 26, 0.85);
+  border: 1px solid rgba(0, 240, 255, 0.1);
+  backdrop-filter: blur(8px);
+}
+
+.player-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-heading);
+  font-size: 0.7rem;
+  color: var(--bg-primary);
+  font-weight: 700;
+  position: relative;
+}
+
+.player-avatar .heartbeat-anim {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid var(--color-danger);
+  animation: heartbeat 0.4s ease-in-out infinite;
+  display: none;
+}
+
+.player-avatar .heartbeat-anim.active {
+  display: block;
+}
+
+.player-details {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.player-name {
+  font-family: var(--font-heading);
+  font-size: 0.7rem;
+  color: var(--text-primary);
+  letter-spacing: 1px;
+  max-width: 100px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-money {
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  color: var(--color-success);
+}
+
+/* Active turn indicator */
+.turn-indicator {
+  position: absolute;
+  inset: -3px;
+  border-radius: 12px;
+  border: 2px solid var(--color-primary);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+
+.player-seat.is-active-turn .turn-indicator {
+  opacity: 1;
+  animation: neonPulse 1.5s ease-in-out infinite;
+}
+
+/* Player Cards Area */
+.player-cards {
+  display: flex;
+  gap: -8px;
+  margin-top: 4px;
+  min-height: 80px;
+  align-items: center;
+  justify-content: center;
+}
+
+.player-cards .card {
+  margin-left: -12px;
+}
+
+.player-cards .card:first-child {
+  margin-left: 0;
+}
+
+/* Opponent smaller cards */
+.player-seat:not(.seat-bottom) .player-cards .card {
+  transform: scale(0.75);
+  margin-left: -18px;
+}
+
+.player-seat:not(.seat-bottom) .player-cards .card:first-child {
+  margin-left: 0;
+}
+
+/* Body Indicators */
+.player-body-indicators {
+  display: flex;
+  gap: 3px;
+  font-size: 0.55rem;
+}
+
+.body-indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  transition: background 0.3s;
+}
+
+.body-indicator.flesh { background: var(--color-success); }
+.body-indicator.missing { background: var(--color-danger); animation: neonPulse 1s infinite; }
+.body-indicator.prosthetic { background: var(--color-warning); }
+.body-indicator.upgraded { background: var(--color-primary); box-shadow: 0 0 6px var(--color-primary); }
+
+/* Folded player */
+.player-seat.is-folded {
+  opacity: 0.35;
+  filter: grayscale(50%);
+}
+
+/* Dead player */
+.player-seat.is-dead {
+  opacity: 0.2;
+  filter: grayscale(100%);
+}
+
+.player-seat.is-dead::after {
+  content: '☠';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 3rem;
+  color: var(--color-danger);
+  text-shadow: 0 0 20px rgba(239, 68, 68, 0.8);
+  z-index: 20;
+}
+
+/* Hand Value display */
+.hand-value {
+  font-family: var(--font-heading);
+  font-size: 0.85rem;
+  color: var(--color-primary);
+  text-shadow: 0 0 10px rgba(0, 240, 255, 0.5);
+  margin-top: 2px;
+}
+
+.hand-value.busted {
+  color: var(--color-danger);
+  text-shadow: 0 0 10px rgba(239, 68, 68, 0.5);
+}
+
+/* ── Action Panel ───────────────────────────────────────────── */
+#action-panel {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 12px 20px;
+  background: linear-gradient(to top, rgba(7, 7, 13, 0.97), rgba(7, 7, 13, 0.85));
+  border-top: 1px solid rgba(0, 240, 255, 0.15);
+  backdrop-filter: blur(16px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  z-index: 100;
+  transform: translateY(100%);
+  transition: transform 0.3s ease;
+}
+
+#action-panel.visible {
+  transform: translateY(0);
+}
+
+.action-btn {
+  min-width: 90px;
+  display: none; /* Hidden by default, shown via JS */
+}
+
+.action-btn.visible {
+  display: inline-flex;
+}
+
+.action-btn.btn-danger {
+  background: transparent;
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.action-btn.btn-danger:hover {
+  background: rgba(239, 68, 68, 0.15);
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.3);
+}
+
+.action-btn.btn-success {
+  background: transparent;
+  border-color: var(--color-success);
+  color: var(--color-success);
+}
+
+.action-btn.btn-success:hover {
+  background: rgba(34, 197, 94, 0.15);
+  box-shadow: 0 0 20px rgba(34, 197, 94, 0.3);
+}
+
+.action-btn.btn-warning {
+  background: transparent;
+  border-color: var(--color-warning);
+  color: var(--color-warning);
+}
+
+.action-btn.btn-warning:hover {
+  background: rgba(245, 158, 11, 0.15);
+}
+
+/* Raise Controls */
+#raise-controls {
+  display: none;
+  align-items: center;
+  gap: 8px;
+}
+
+#raise-controls.visible {
+  display: flex;
+}
+
+#raise-amount {
+  width: 80px;
+  padding: 6px 10px;
+  background: var(--bg-surface);
+  border: 1px solid rgba(0, 240, 255, 0.3);
+  border-radius: 6px;
+  color: var(--color-success);
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+#raise-slider {
+  width: 120px;
+  accent-color: var(--color-primary);
+}
+
+/* ── Timer Display ──────────────────────────────────────────── */
+#timer-display {
+  position: fixed;
+  bottom: 70px;
+  right: 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: rgba(14, 14, 26, 0.9);
+  border-radius: 20px;
+  border: 1px solid rgba(0, 240, 255, 0.2);
+  z-index: 100;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+#timer-display.visible {
+  opacity: 1;
+}
+
+.timer-bar {
+  width: 80px;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.timer-bar-fill {
+  height: 100%;
+  background: var(--color-primary);
+  border-radius: 2px;
+  transition: width 1s linear, background 0.3s;
+  width: 100%;
+}
+
+.timer-bar-fill.urgent {
+  background: var(--color-danger);
+  animation: timerUrgent 0.5s ease-in-out infinite;
+}
+
+#timer-value {
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  color: var(--text-primary);
+  min-width: 24px;
+  text-align: right;
+}
+
+/* ── Phase Indicator ────────────────────────────────────────── */
+#phase-indicator {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 20px;
+  background: rgba(14, 14, 26, 0.85);
+  border: 1px solid rgba(0, 240, 255, 0.15);
+  border-radius: 20px;
+  font-family: var(--font-heading);
+  font-size: 0.65rem;
+  letter-spacing: 3px;
+  color: var(--color-primary);
+  text-transform: uppercase;
+  z-index: 100;
+  backdrop-filter: blur(8px);
+}
+
+/* ── Phase Announcement Overlay ─────────────────────────────── */
+#phase-announcement {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(7, 7, 13, 0.85);
+  z-index: 500;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+
+#phase-announcement.visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+#phase-name {
+  font-family: var(--font-heading);
+  font-size: clamp(2rem, 6vw, 4rem);
+  color: var(--color-primary);
+  text-shadow:
+    0 0 40px rgba(0, 240, 255, 0.8),
+    0 0 80px rgba(0, 240, 255, 0.4);
+  letter-spacing: 8px;
+  text-transform: uppercase;
+  animation: phaseTransition 0.6s ease-out;
+}
+
+/* ── Debuff Overlays ────────────────────────────────────────── */
+.debuff-overlay {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  background: #000;
+  z-index: 400;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s;
+}
+
+.debuff-overlay.active {
+  opacity: 0.92;
+  pointer-events: auto;
+}
+
+#debuff-overlay-left {
+  left: 0;
+  border-right: 2px solid rgba(239, 68, 68, 0.3);
+}
+
+#debuff-overlay-right {
+  right: 0;
+  border-left: 2px solid rgba(239, 68, 68, 0.3);
+}
+
+/* ── Game Log ───────────────────────────────────────────────── */
+#game-log {
+  position: fixed;
+  top: 60px;
+  right: 12px;
+  width: 260px;
+  max-height: 40vh;
+  overflow-y: auto;
+  padding: 8px;
+  background: rgba(14, 14, 26, 0.7);
+  border-radius: 8px;
+  border: 1px solid rgba(0, 240, 255, 0.08);
+  z-index: 90;
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  backdrop-filter: blur(4px);
+}
+
+.log-entry {
+  padding: 4px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+  color: var(--text-muted);
+  line-height: 1.4;
+  animation: fadeIn 0.3s ease;
+}
+
+.log-entry.type-danger { color: var(--color-danger); }
+.log-entry.type-success { color: var(--color-success); }
+.log-entry.type-warning { color: var(--color-warning); }
+.log-entry.type-info { color: var(--color-primary); }
+
+/* ── Notification Container ─────────────────────────────────── */
+#notification-container {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 600;
+  pointer-events: none;
+}
+
+.notification-toast {
+  padding: 10px 18px;
+  border-radius: 8px;
+  background: rgba(14, 14, 26, 0.95);
+  border-left: 3px solid var(--color-primary);
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  color: var(--text-primary);
+  backdrop-filter: blur(12px);
+  animation: slideUp 0.3s ease;
+  max-width: 320px;
+  pointer-events: auto;
+}
+
+.notification-toast.type-danger { border-left-color: var(--color-danger); }
+.notification-toast.type-success { border-left-color: var(--color-success); }
+.notification-toast.type-warning { border-left-color: var(--color-warning); }
+
+/* ── Death Overlay ──────────────────────────────────────────── */
+#death-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.9);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 700;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s;
+}
+
+#death-overlay.visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+#death-overlay .death-icon {
+  font-size: 6rem;
+  margin-bottom: 20px;
+  animation: deathSequence 2s ease;
+}
+
+#death-overlay .death-text {
+  font-family: var(--font-heading);
+  font-size: 2rem;
+  color: var(--color-danger);
+  letter-spacing: 6px;
+  text-transform: uppercase;
+  text-shadow: 0 0 40px rgba(239, 68, 68, 0.8);
+}
+
+#death-overlay .death-sub {
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  margin-top: 12px;
+}
+
+/* ── Body Bet Modal ─────────────────────────────────────────── */
+#body-bet-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 300;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+
+#body-bet-modal.visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.body-bet-content {
+  background: var(--bg-surface);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 16px;
+  padding: 24px;
+  max-width: 400px;
+  width: 90%;
+}
+
+.body-bet-content h3 {
+  font-family: var(--font-heading);
+  color: var(--color-danger);
+  margin-bottom: 16px;
+  text-align: center;
+  letter-spacing: 2px;
+}
+
+.body-bet-option {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  margin: 6px 0;
+  border-radius: 8px;
+  background: rgba(239, 68, 68, 0.05);
+  border: 1px solid rgba(239, 68, 68, 0.15);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.body-bet-option:hover {
+  background: rgba(239, 68, 68, 0.15);
+  border-color: rgba(239, 68, 68, 0.4);
+}
+
+.body-bet-option .part-name {
+  color: var(--text-primary);
+  font-family: var(--font-body);
+}
+
+.body-bet-option .part-value {
+  color: var(--color-warning);
+  font-family: var(--font-heading);
+  font-size: 0.8rem;
+}
+
+/* ── Ability Panel ──────────────────────────────────────────── */
+#ability-panel {
+  position: fixed;
+  bottom: 70px;
+  left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 100;
+}
+
+.ability-btn {
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: rgba(139, 92, 246, 0.1);
+  border: 1px solid rgba(139, 92, 246, 0.3);
+  color: var(--color-accent);
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.ability-btn:hover {
+  background: rgba(139, 92, 246, 0.25);
+  box-shadow: 0 0 15px rgba(139, 92, 246, 0.3);
+}
+
+.ability-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+/* ── Local Player HUD ───────────────────────────────────────── */
+#local-hud {
+  position: fixed;
+  bottom: 60px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  background: rgba(14, 14, 26, 0.85);
+  border-radius: 12px;
+  border: 1px solid rgba(0, 240, 255, 0.1);
+  backdrop-filter: blur(8px);
+  z-index: 90;
+}
+
+#local-money {
+  font-family: var(--font-heading);
+  font-size: 1.2rem;
+  color: var(--color-success);
+}
+
+/* ── Responsive ─────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  #game-table {
+    width: 95vw;
+    height: 60vh;
+    border-radius: 16px;
+  }
+
+  .player-seat { min-width: 120px; }
+  .player-info { padding: 4px 10px; }
+  .player-avatar { width: 28px; height: 28px; font-size: 0.6rem; }
+  .player-name { font-size: 0.6rem; }
+  .player-money { font-size: 0.7rem; }
+  #pot-amount { font-size: 1.3rem; }
+  #game-log { display: none; }
+  .action-btn { min-width: 70px; font-size: 0.7rem; padding: 8px 12px; }
+}

@@ -1,0 +1,247 @@
+/* ============================================================
+   hud.css — Player HUD & Body Diagram for One More Hand
+   ============================================================ */
+
+/* ── Body Diagram ───────────────────────────────────────────── */
+#body-diagram {
+  width: 60px;
+  height: 90px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.body-part-slot {
+  position: absolute;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: all 0.3s;
+  border: 1.5px solid rgba(255, 255, 255, 0.15);
+}
+
+.body-part-slot:hover {
+  transform: scale(1.2);
+  z-index: 2;
+}
+
+/* Head / Body shape */
+.body-part-slot.head {
+  width: 18px;
+  height: 18px;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+}
+
+/* Eyes */
+.body-part-slot.eye-left {
+  width: 7px;
+  height: 7px;
+  top: 4px;
+  left: 17px;
+}
+
+.body-part-slot.eye-right {
+  width: 7px;
+  height: 7px;
+  top: 4px;
+  right: 17px;
+}
+
+/* Vocal Cords (throat) */
+.body-part-slot.vocal-cords {
+  width: 10px;
+  height: 6px;
+  top: 21px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 3px;
+}
+
+/* Eardrums */
+.body-part-slot.eardrums {
+  width: 6px;
+  height: 6px;
+  top: 7px;
+  right: 12px;
+}
+
+.body-part-slot.eardrums-l {
+  width: 6px;
+  height: 6px;
+  top: 7px;
+  left: 12px;
+}
+
+/* Right Arm */
+.body-part-slot.arm-right {
+  width: 8px;
+  height: 28px;
+  top: 30px;
+  right: 6px;
+  border-radius: 4px;
+}
+
+/* Torso */
+.body-torso {
+  position: absolute;
+  width: 22px;
+  height: 30px;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* Left Arm (non-interactable, just for visual) */
+.body-arm-left {
+  position: absolute;
+  width: 8px;
+  height: 28px;
+  top: 30px;
+  left: 6px;
+  border-radius: 4px;
+  background: rgba(34, 197, 94, 0.15);
+  border: 1px solid rgba(34, 197, 94, 0.2);
+}
+
+/* Legs (non-interactable, visual) */
+.body-legs {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 20px;
+  height: 24px;
+  display: flex;
+  gap: 4px;
+}
+
+.body-leg {
+  width: 8px;
+  height: 24px;
+  border-radius: 0 0 4px 4px;
+  background: rgba(34, 197, 94, 0.12);
+  border: 1px solid rgba(34, 197, 94, 0.15);
+}
+
+/* ── Body Part Status Colors ────────────────────────────────── */
+.body-part-slot.status-flesh {
+  background: rgba(34, 197, 94, 0.25);
+  border-color: rgba(34, 197, 94, 0.5);
+  box-shadow: 0 0 6px rgba(34, 197, 94, 0.2);
+}
+
+.body-part-slot.status-missing {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(239, 68, 68, 0.5);
+  border-style: dashed;
+  animation: neonPulse 1.5s ease-in-out infinite;
+}
+
+.body-part-slot.status-prosthetic {
+  background: rgba(245, 158, 11, 0.25);
+  border-color: rgba(245, 158, 11, 0.5);
+  box-shadow: 0 0 6px rgba(245, 158, 11, 0.2);
+  /* Mechanical pattern */
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent,
+    transparent 2px,
+    rgba(245, 158, 11, 0.1) 2px,
+    rgba(245, 158, 11, 0.1) 3px
+  );
+}
+
+.body-part-slot.status-upgraded {
+  background: rgba(0, 240, 255, 0.25);
+  border-color: rgba(0, 240, 255, 0.6);
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.3);
+}
+
+/* ── Money Display ──────────────────────────────────────────── */
+.money-display {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.money-symbol {
+  color: var(--color-success);
+  font-family: var(--font-heading);
+  font-size: 0.8rem;
+}
+
+.money-value {
+  font-family: var(--font-body);
+  font-size: 1.1rem;
+  color: var(--color-success);
+  min-width: 50px;
+}
+
+/* ── Debuff Indicators ──────────────────────────────────────── */
+.debuff-badges {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.debuff-badge {
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.2);
+  font-family: var(--font-body);
+  font-size: 0.55rem;
+  color: var(--color-danger);
+}
+
+/* ── Death Chance ───────────────────────────────────────────── */
+.death-chance {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-body);
+  font-size: 0.65rem;
+  color: var(--color-danger);
+}
+
+.death-chance-icon {
+  font-size: 0.8rem;
+}
+
+.death-chance-value {
+  font-family: var(--font-heading);
+  font-size: 0.7rem;
+}
+
+/* ── Neural Chip Indicator ──────────────────────────────────── */
+.neural-indicator {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--color-accent);
+  box-shadow: 0 0 8px rgba(139, 92, 246, 0.5);
+  display: none;
+}
+
+.neural-indicator.active {
+  display: block;
+}
+
+/* ── Compact HUD (for opponents) ────────────────────────────── */
+.hud-compact {
+  transform: scale(0.7);
+  transform-origin: center;
+}
+
+.hud-compact .money-value {
+  font-size: 0.8rem;
+}

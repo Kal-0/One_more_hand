@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="One More Hand — Jogo de blackjack cyberpunk multiplayer. Aposte dinheiro, partes do corpo e a própria vida em mesas clandestinas.">
+  <title>ONE MORE HAND — Cyberpunk Blackjack</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/lobby.css">
+  <link rel="stylesheet" href="css/game.css">
+  <link rel="stylesheet" href="css/cards.css">
+  <link rel="stylesheet" href="css/shop.css">
+  <link rel="stylesheet" href="css/hud.css">
+  <link rel="stylesheet" href="css/animations.css">
+</head>
+<body>
+  <!-- Scanline Overlay -->
+  <div class="scanline-overlay" id="scanline-overlay"></div>
+
+  <!-- LOBBY VIEW -->
+  <div id="lobby-view">
+    <main class="lobby-container">
+      <!-- Title -->
+      <h1 class="game-title glitch-text" data-text="ONE MORE HAND">ONE MORE HAND</h1>
+      <p class="game-subtitle">APOSTA CYBERPUNK DE BLACKJACK</p>
+
+      <!-- Lobby Panels -->
+      <div class="lobby-panels" id="lobby-panels">
+        <!-- Name Input -->
+        <div class="name-section">
+          <label for="player-name" class="input-label">SEU NOME</label>
+          <input type="text" id="player-name" class="cyber-input" placeholder="Digite seu nome..." maxlength="16" autocomplete="off">
+        </div>
+
+        <div class="panels-row">
+          <!-- Create Room -->
+          <div class="glass-panel lobby-panel">
+            <h2 class="panel-title">CRIAR SALA</h2>
+            <p class="panel-desc">Crie uma sala e convide até 3 jogadores</p>
+            <button class="cyber-btn" id="btn-create-room">
+              <span class="btn-text">CRIAR</span>
+              <span class="btn-glow"></span>
+            </button>
+          </div>
+
+          <!-- Join Room -->
+          <div class="glass-panel lobby-panel">
+            <h2 class="panel-title">ENTRAR</h2>
+            <p class="panel-desc">Digite o código da sala</p>
+            <input type="text" id="room-code-input" class="cyber-input code-input" placeholder="CÓDIGO" maxlength="6" autocomplete="off">
+            <button class="cyber-btn" id="btn-join-room">
+              <span class="btn-text">ENTRAR</span>
+              <span class="btn-glow"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Waiting Room (hidden initially) -->
+      <div class="glass-panel waiting-room" id="waiting-room" style="display: none;">
+        <h2 class="panel-title">SALA DE ESPERA</h2>
+
+        <div class="room-code-display">
+          <span class="code-label">CÓDIGO:</span>
+          <span class="code-value" id="display-room-code">------</span>
+          <button class="copy-btn" id="btn-copy-code" title="Copiar código">📋</button>
+        </div>
+
+        <div class="player-slots" id="player-slots">
+          <div class="player-slot" data-slot="0"><span class="slot-icon">◇</span> <span class="slot-name">Aguardando...</span></div>
+          <div class="player-slot" data-slot="1"><span class="slot-icon">◇</span> <span class="slot-name">Aguardando...</span></div>
+          <div class="player-slot" data-slot="2"><span class="slot-icon">◇</span> <span class="slot-name">Aguardando...</span></div>
+          <div class="player-slot" data-slot="3"><span class="slot-icon">◇</span> <span class="slot-name">Aguardando...</span></div>
+        </div>
+
+        <button class="cyber-btn btn-start" id="btn-start-game" style="display: none;">
+          <span class="btn-text">INICIAR PARTIDA</span>
+          <span class="btn-glow"></span>
+        </button>
+
+        <p class="waiting-hint" id="waiting-hint">Aguardando jogadores...</p>
+      </div>
+
+      <!-- Connection Status -->
+      <div class="connection-status" id="connection-status">
+        <span class="status-dot"></span>
+        <span class="status-text">Desconectado</span>
+      </div>
+
+      <!-- Error Message -->
+      <div class="error-message" id="error-message" style="display: none;"></div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="lobby-footer">
+      <p>Em uma cidade sem lei, a única moeda é a carne.</p>
+    </footer>
+  </div>
+
+  <!-- GAME VIEW -->
+  <div id="game-view" style="display: none;">
+    <!-- Phase Announcement Overlay -->
+    <div id="phase-announcement">
+      <div id="phase-name"></div>
+    </div>
+
+    <!-- Debuff Overlays -->
+    <div class="debuff-overlay" id="debuff-overlay-left"></div>
+    <div class="debuff-overlay" id="debuff-overlay-right"></div>
+
+    <!-- Game Container -->
+    <div class="game-container">
+      <!-- Game Table -->
+      <div id="game-table">
+        <!-- Pot Display -->
+        <div id="pot-display">
+          <div class="pot-label">POTE</div>
+          <div id="pot-amount">$0</div>
+        </div>
+
+        <!-- Player Seats (0=bottom/local, 1=right, 2=top, 3=left) -->
+        <div class="player-seat seat-bottom" id="player-seat-0">
+          <div class="turn-indicator"></div>
+          <div class="player-cards"></div>
+          <div class="hand-value"></div>
+          <div class="player-info">
+            <div class="player-avatar">
+              <span class="avatar-letter">?</span>
+              <div class="heartbeat-anim"></div>
+            </div>
+            <div class="player-details">
+              <div class="player-name">—</div>
+              <div class="player-money">$0</div>
+            </div>
+          </div>
+          <div class="player-body-indicators"></div>
+        </div>
+
+        <div class="player-seat seat-right is-empty" id="player-seat-1">
+          <div class="turn-indicator"></div>
+          <div class="player-info">
+            <div class="player-avatar">
+              <span class="avatar-letter">?</span>
+              <div class="heartbeat-anim"></div>
+            </div>
+            <div class="player-details">
+              <div class="player-name">—</div>
+              <div class="player-money">$0</div>
+            </div>
+          </div>
+          <div class="player-cards"></div>
+          <div class="hand-value"></div>
+          <div class="player-body-indicators"></div>
+        </div>
+
+        <div class="player-seat seat-top is-empty" id="player-seat-2">
+          <div class="turn-indicator"></div>
+          <div class="player-info">
+            <div class="player-avatar">
+              <span class="avatar-letter">?</span>
+              <div class="heartbeat-anim"></div>
+            </div>
+            <div class="player-details">
+              <div class="player-name">—</div>
+              <div class="player-money">$0</div>
+            </div>
+          </div>
+          <div class="player-cards"></div>
+          <div class="hand-value"></div>
+          <div class="player-body-indicators"></div>
+        </div>
+
+        <div class="player-seat seat-left is-empty" id="player-seat-3">
+          <div class="turn-indicator"></div>
+          <div class="player-info">
+            <div class="player-avatar">
+              <span class="avatar-letter">?</span>
+              <div class="heartbeat-anim"></div>
+            </div>
+            <div class="player-details">
+              <div class="player-name">—</div>
+              <div class="player-money">$0</div>
+            </div>
+          </div>
+          <div class="player-cards"></div>
+          <div class="hand-value"></div>
+          <div class="player-body-indicators"></div>
+        </div>
+      </div>
+
+      <!-- Phase Indicator -->
+      <div id="phase-indicator">AGUARDANDO</div>
+
+      <!-- Game Log -->
+      <div id="game-log"></div>
+    </div>
+
+    <!-- Local Player HUD -->
+    <div id="local-hud">
+      <div id="body-diagram">
+        <div class="body-part-slot head status-flesh"></div>
+        <div class="body-part-slot eye-left status-flesh" data-part="eye_left"></div>
+        <div class="body-part-slot eye-right status-flesh" data-part="eye_right"></div>
+        <div class="body-part-slot vocal-cords status-flesh" data-part="vocal_cords"></div>
+        <div class="body-part-slot eardrums status-flesh" data-part="eardrums"></div>
+        <div class="body-part-slot arm-right status-flesh" data-part="arm_right"></div>
+        <div class="body-torso"></div>
+        <div class="body-arm-left"></div>
+        <div class="body-legs"><div class="body-leg"></div><div class="body-leg"></div></div>
+      </div>
+      <div class="money-display">
+        <span class="money-symbol">$</span>
+        <span class="money-value" id="local-money">1200</span>
+      </div>
+    </div>
+
+    <!-- Action Panel -->
+    <div id="action-panel">
+      <button class="cyber-btn action-btn btn-success" id="btn-check"><span class="btn-text">PASSAR</span></button>
+      <button class="cyber-btn action-btn" id="btn-call"><span class="btn-text">COBRIR</span></button>
+      <button class="cyber-btn action-btn btn-warning" id="btn-raise"><span class="btn-text">AUMENTAR</span></button>
+      <button class="cyber-btn action-btn btn-danger" id="btn-fold"><span class="btn-text">DESISTIR</span></button>
+      <div id="raise-controls">
+        <input type="range" id="raise-slider" min="10" max="1200" step="10" value="50">
+        <input type="number" id="raise-amount" min="10" max="1200" step="10" value="50">
+      </div>
+      <div class="action-divider"></div>
+      <button class="cyber-btn action-btn btn-success" id="btn-hit"><span class="btn-text">PEDIR</span></button>
+      <button class="cyber-btn action-btn" id="btn-stand"><span class="btn-text">MANTER</span></button>
+      <div class="action-divider"></div>
+      <button class="cyber-btn action-btn btn-danger" id="btn-bet-body"><span class="btn-text">APOSTAR CORPO</span></button>
+      <button class="cyber-btn action-btn btn-danger" id="btn-bet-life"><span class="btn-text">APOSTAR VIDA</span></button>
+    </div>
+
+    <!-- Timer Display -->
+    <div id="timer-display">
+      <div class="timer-bar"><div class="timer-bar-fill"></div></div>
+      <span id="timer-value">20</span>
+    </div>
+
+    <!-- Ability Panel -->
+    <div id="ability-panel"></div>
+
+    <!-- Body Bet Modal -->
+    <div id="body-bet-modal">
+      <div class="body-bet-content">
+        <h3>APOSTAR PARTE DO CORPO</h3>
+        <div id="body-bet-options"></div>
+        <button class="cyber-btn" id="body-bet-cancel" style="margin-top: 12px; width: 100%;"><span class="btn-text">CANCELAR</span></button>
+      </div>
+    </div>
+
+    <!-- Shop Overlay -->
+    <div id="shop-overlay">
+      <div class="shop-container">
+        <div class="shop-header">
+          <div class="shop-title" data-text="MERCADO NEGRO">MERCADO NEGRO</div>
+          <div id="shop-money">$0</div>
+          <button id="shop-close">✕</button>
+        </div>
+        <div id="shop-tabs">
+          <button class="shop-tab active" data-tab="sell">VENDER</button>
+          <button class="shop-tab" data-tab="prosthetics">PRÓTESES</button>
+          <button class="shop-tab" data-tab="upgrades">UPGRADES</button>
+          <button class="shop-tab" data-tab="neural">NEURAL</button>
+        </div>
+        <div id="shop-content"></div>
+        <div class="shop-footer">
+          <button class="cyber-btn" id="btn-ready-next"><span class="btn-text">PRONTO PARA PRÓXIMA</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Death Overlay -->
+    <div id="death-overlay">
+      <div class="death-icon">💀</div>
+      <div class="death-text">VOCÊ MORREU</div>
+      <div class="death-sub" id="death-cause">A mesa cobra seu preço.</div>
+    </div>
+
+    <!-- Notification Container -->
+    <div id="notification-container"></div>
+  </div>
+
+  <!-- Scripts (order matters) -->
+  <script src="js/constants.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/effects.js"></script>
+  <script src="js/cards.js"></script>
+  <script src="js/hud.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/shop.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
