@@ -163,8 +163,8 @@ class Player {
         // Owner always sees their own cards
         if (isOwner) return { ...card };
         // Opponents see face-up cards; hidden cards are masked
-        if (card.hidden) {
-          return { hidden: true, suit: null, rank: null, value: null };
+        if (!card.faceUp) {
+          return { faceUp: false, suit: null, rank: null, value: null };
         }
         return { ...card };
       }),

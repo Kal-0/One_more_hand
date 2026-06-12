@@ -182,6 +182,7 @@ class GameRoom {
         case 'action_body_bet':
         case 'action_life_bet':
         case 'use_ability':
+        case 'cash_out':
         case 'shop_sell':
         case 'shop_buy':
         case 'ready_next':

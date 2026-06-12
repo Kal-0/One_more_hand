@@ -87,17 +87,16 @@ window.GameRenderer = (() => {
       // Update player info
       HUDManager.updatePlayerInfo(seatIndex, playerData);
 
-      // Update cards
+      // Update cards — use getHandDisplay which respects server-side card sanitization
       const cardsContainer = seat.querySelector('.player-cards');
       if (cardsContainer) {
         cardsContainer.innerHTML = '';
         if (playerData.hand && playerData.hand.length > 0) {
-          playerData.hand.forEach(card => {
-            const cardEl = isLocal
-              ? CardManager.createCardElement(card, card.faceUp !== false)
-              : CardManager.createMiniCard(card, card.faceUp !== false);
-            cardsContainer.appendChild(cardEl);
-          });
+          const handDisplay = CardManager.getHandDisplay(playerData.hand, isLocal);
+          // Append children individually to keep the .player-cards container
+          while (handDisplay.firstChild) {
+            cardsContainer.appendChild(handDisplay.firstChild);
+          }
         }
       }
 
@@ -160,17 +159,18 @@ window.GameRenderer = (() => {
       if (raiseControls) {
         if (validActions.includes('raise')) {
           raiseControls.classList.add('visible');
-          const slider = document.getElementById('raise-slider');
           const amount = document.getElementById('raise-amount');
-          if (slider) {
-            slider.min = currentBet + 10;
-            slider.max = playerMoney;
-            slider.value = Math.min(currentBet + 50, playerMoney);
-          }
+          const allInBtn = document.getElementById('btn-all-in');
           if (amount) {
             amount.min = currentBet + 10;
             amount.max = playerMoney;
             amount.value = Math.min(currentBet + 50, playerMoney);
+          }
+          if (allInBtn) {
+            allInBtn.classList.add('visible');
+            allInBtn.onclick = () => {
+              if (amount) amount.value = playerMoney;
+            };
           }
         } else {
           raiseControls.classList.remove('visible');

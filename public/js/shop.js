@@ -17,6 +17,10 @@ window.ShopManager = (() => {
 
     const overlay = document.getElementById('shop-overlay');
     overlay.classList.add('visible');
+    
+    const readyBtn = document.getElementById('btn-ready-next');
+    if (readyBtn) readyBtn.disabled = false;
+
     updateShopMoney(data.money);
     switchTab('sell');
   }
@@ -28,6 +32,25 @@ window.ShopManager = (() => {
   function updateShopMoney(amount) {
     const el = document.getElementById('shop-money');
     if (el) el.textContent = `$${amount}`;
+
+    const target = 0.9 * 1200 * (playerData?.sessionPlayerCount || 1);
+    const header = document.querySelector('.shop-header');
+    if (amount >= target && header) {
+      if (!document.getElementById('btn-cash-out')) {
+        const btn = document.createElement('button');
+        btn.id = 'btn-cash-out';
+        btn.className = 'cyber-btn btn-warning';
+        btn.style.marginLeft = '10px';
+        btn.innerHTML = '<span class="btn-text">🔥 PAGAR AGIOTA 🔥</span>';
+        btn.onclick = () => {
+          if (sendFn) sendFn('cash_out');
+        };
+        header.insertBefore(btn, document.getElementById('shop-close'));
+      }
+    } else {
+      const btn = document.getElementById('btn-cash-out');
+      if (btn) btn.remove();
+    }
   }
 
   function switchTab(tabName) {
@@ -66,7 +89,7 @@ window.ShopManager = (() => {
         btnText: 'VENDER',
         btnClass: 'sell-btn',
         disabled: !canSell,
-        onClick: () => handleSell(partId)
+        onClick: (btn) => handleSell(partId, btn)
       });
 
       container.appendChild(item);
@@ -100,7 +123,7 @@ window.ShopManager = (() => {
         statusClass,
         btnText: 'COMPRAR',
         disabled: !canBuy,
-        onClick: () => handleBuy('prosthetic', partId)
+        onClick: (btn) => handleBuy('prosthetic', partId, btn)
       });
 
       container.appendChild(item);
@@ -135,7 +158,7 @@ window.ShopManager = (() => {
         statusClass,
         btnText: 'INSTALAR',
         disabled: !canBuy,
-        onClick: () => handleBuy('upgrade', upgradeId)
+        onClick: (btn) => handleBuy('upgrade', upgradeId, btn)
       });
 
       container.appendChild(item);
@@ -158,7 +181,7 @@ window.ShopManager = (() => {
       statusClass: hasChip ? 'owned' : (playerData.money >= 100 ? 'available' : 'cant-afford'),
       btnText: 'INSTALAR',
       disabled: hasChip || playerData.money < 100,
-      onClick: () => handleBuy('neural', 'neural_chip'),
+      onClick: (btn) => handleBuy('neural', 'neural_chip', btn),
       isNeural: true
     });
     container.appendChild(chipItem);
@@ -172,7 +195,7 @@ window.ShopManager = (() => {
       statusClass: hasAdrenaline ? 'owned' : (!hasChip ? 'requires' : (playerData.money >= 350 ? 'available' : 'cant-afford')),
       btnText: 'INSTALAR',
       disabled: hasAdrenaline || !hasChip || playerData.money < 350,
-      onClick: () => handleBuy('neural', 'adrenaline_injector'),
+      onClick: (btn) => handleBuy('neural', 'adrenaline_injector', btn),
       isNeural: true
     });
     container.appendChild(adrItem);
@@ -186,7 +209,7 @@ window.ShopManager = (() => {
       statusClass: hasHacker ? 'owned' : (!hasChip ? 'requires' : (playerData.money >= 500 ? 'available' : 'cant-afford')),
       btnText: 'INSTALAR',
       disabled: hasHacker || !hasChip || playerData.money < 500,
-      onClick: () => handleBuy('neural', 'hacker_module'),
+      onClick: (btn) => handleBuy('neural', 'hacker_module', btn),
       isNeural: true
     });
     container.appendChild(hackItem);
@@ -208,18 +231,20 @@ window.ShopManager = (() => {
     btn.textContent = btnText;
     btn.disabled = disabled;
     if (!disabled && onClick) {
-      btn.addEventListener('click', onClick);
+      btn.addEventListener('click', (e) => onClick(e.currentTarget));
     }
     item.appendChild(btn);
 
     return item;
   }
 
-  function handleSell(partId) {
+  function handleSell(partId, btnElement) {
+    if (btnElement) btnElement.disabled = true;
     if (sendFn) sendFn('shop_sell', { partId });
   }
 
-  function handleBuy(itemType, itemId) {
+  function handleBuy(itemType, itemId, btnElement) {
+    if (btnElement) btnElement.disabled = true;
     if (sendFn) sendFn('shop_buy', { itemType, itemId });
   }
 

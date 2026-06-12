@@ -9,11 +9,12 @@
 module.exports = {
   // ── Starting Resources ──────────────────────────────────────────────
   STARTING_MONEY: 1200,
-  ANTE_COST: 50,
+  ANTE_COST: 100,
 
   // ── Timers ──────────────────────────────────────────────────────────
-  TURN_TIMEOUT: 20000,          // 20 seconds per turn
+  TURN_TIMEOUT: 60000,          // 60 seconds per turn
   CARD_REVEAL_DURATION: 1000,   // 1 second for arm drop reveal animation
+  MAX_ROUNDS_PER_HAND: 5,       // Maximum rounds per hand before forced showdown
 
   // ── Risk Probabilities ─────────────────────────────────────────────
   ARM_DROP_CHANCE: 0.25,            // 25% chance to drop card if arm is missing

@@ -1,37 +1,52 @@
 /**
  * GameEngine.js — Main game orchestrator for One More Hand
- * Manages the full game loop, player turns, phase transitions, and abilities
+ * 
+ * Round-based state machine:
+ *   Ante → Deal → Round 1 (poker-only) → Rounds 2-5 (poker+blackjack) → Showdown → Shop
+ * 
+ * Round 1: Players bet based on their face-up card only. Poker actions pass the turn.
+ * Rounds 2+: Players see their hidden card. Blackjack actions (hit/stand) pass the turn.
+ *            Poker actions (raise/call/check/fold) do NOT pass the turn.
+ * Showdown triggers when: all players stand+check (no raise, no hit), or Round 5 ends.
  */
 
-const { PHASES, TURN_TIMEOUT, BODY_PARTS, SPASM_ACTIONS, LIFE_BET_VALUE } = require('./constants');
+const { PHASES, TURN_TIMEOUT, BODY_PARTS, SPASM_ACTIONS, LIFE_BET_VALUE, STARTING_MONEY, MAX_ROUNDS_PER_HAND } = require('./constants');
 const { calculateHandValue, randomChance } = require('../utils/helpers');
 const Deck = require('./Deck');
 const BettingSystem = require('./BettingSystem');
 const PhaseManager = require('./PhaseManager');
 const RiskEngine = require('./RiskEngine');
 const Shop = require('./Shop');
+const AbilityManager = require('./AbilityManager');
 
 class GameEngine {
   constructor(broadcastFn, sendToFn) {
-    this.players = new Map(); // id -> Player
+    this.players = new Map();
     this.deck = null;
     this.bettingSystem = new BettingSystem();
     this.phaseManager = new PhaseManager();
-    this.broadcastFn = broadcastFn;     // (event, data) => void
-    this.sendToFn = sendToFn;           // (playerId, event, data) => void
-    this.turnOrder = [];                // array of player IDs in turn order
+    this.broadcastFn = broadcastFn;
+    this.sendToFn = sendToFn;
+    this.turnOrder = [];
     this.currentTurnIndex = 0;
     this.turnTimer = null;
     this.turnTimerStart = null;
     this.gameStarted = false;
-    this.bettingComplete = false;
-    this.cardActionsComplete = false;
     this.playersReadyForNext = new Set();
+
+    // ── Round tracking ──
+    this.currentRound = 0;           // 0 = not started, 1 = blind betting, 2-5 = blackjack rounds
+    this.turnsTakenThisRound = 0;
+    this.anyRaiseThisRound = false;   // Track if anyone raised this round
+    this.anyHitThisRound = false;     // Track if anyone hit this round
+    this.currentPlayerDidBet = false; // Track if current player already made a poker action this turn
   }
 
-  addPlayer(player) {
-    this.players.set(player.id, player);
-  }
+  // ═══════════════════════════════════════════════════════════════
+  //  Player Management
+  // ═══════════════════════════════════════════════════════════════
+
+  addPlayer(player) { this.players.set(player.id, player); }
 
   removePlayer(id) {
     this.players.delete(id);
@@ -56,45 +71,46 @@ class GameEngine {
     return this.players.get(playerId);
   }
 
-  /**
-   * Start a new match
-   */
+  // ═══════════════════════════════════════════════════════════════
+  //  Match Lifecycle
+  // ═══════════════════════════════════════════════════════════════
+
   startMatch() {
     this.gameStarted = true;
+    if (!this.sessionPlayerCount) {
+      this.sessionPlayerCount = this.players.size;
+    }
     this.deck = new Deck();
     this.deck.shuffle();
     this.bettingSystem.reset();
     this.phaseManager.resetForNewMatch();
     this.playersReadyForNext.clear();
+    this.currentRound = 0;
 
-    // Reset all players for new round
     for (const player of this.players.values()) {
       player.resetForNewRound();
     }
 
-    // Set turn order based on seat indices
     this.turnOrder = Array.from(this.players.values())
       .filter(p => p.alive)
       .sort((a, b) => a.seatIndex - b.seatIndex)
       .map(p => p.id);
 
     this.currentTurnIndex = 0;
-
-    // Start Phase 1: Ante
     this.executeAntePhase();
   }
 
-  /**
-   * Phase 1: ANTE
-   */
+  // ═══════════════════════════════════════════════════════════════
+  //  Phase 1: ANTE
+  // ═══════════════════════════════════════════════════════════════
+
   executeAntePhase() {
-    const phase = this.phaseManager.nextPhase(); // -> 'ante'
-    this.broadcastFn('phase_change', { phase, message: 'TAXA DA MESA' });
+    this.phaseManager.currentPhase = PHASES.ANTE;
+    this.broadcastFn('phase_change', { phase: PHASES.ANTE, message: 'TAXA DA MESA' });
 
     const alivePlayers = this.getAlivePlayers();
     const result = this.phaseManager.executePhase1_Ante(alivePlayers, this.bettingSystem);
 
-    // Broadcast death events
     for (const death of result.deadPlayers) {
       this.broadcastFn('player_died', death);
     }
@@ -104,16 +120,16 @@ class GameEngine {
       lastAction: { playerId: 'system', action: 'ante', amount: result.pot }
     });
 
-    // Small delay then move to Phase 2
-    setTimeout(() => this.executeBlindDealPhase(), 1500);
+    setTimeout(() => this.executeDealAndStartRound1(), 1500);
   }
 
-  /**
-   * Phase 2: BLIND BETTING — Deal cards then start betting turns
-   */
-  executeBlindDealPhase() {
-    const phase = this.phaseManager.nextPhase(); // -> 'blind_betting'
-    this.broadcastFn('phase_change', { phase, message: 'APOSTAS ÀS CEGAS' });
+  // ═══════════════════════════════════════════════════════════════
+  //  Phase 2: DEAL + Round 1 (Blind Betting — poker only)
+  // ═══════════════════════════════════════════════════════════════
+
+  executeDealAndStartRound1() {
+    this.phaseManager.currentPhase = PHASES.BLIND_BETTING;
+    this.broadcastFn('phase_change', { phase: PHASES.BLIND_BETTING, message: 'APOSTAS ÀS CEGAS' });
 
     const alivePlayers = this.getAlivePlayers();
     const dealEvents = this.phaseManager.executePhase2_DealCards(alivePlayers, this.deck);
@@ -127,11 +143,9 @@ class GameEngine {
     let delay = 0;
     for (const event of dealEvents) {
       setTimeout(() => {
-        // Send public card info to everyone
         if (event.card.faceUp) {
           this.broadcastFn('card_dealt', event);
         } else {
-          // Face-down card: send hidden version to everyone
           this.broadcastFn('card_dealt', {
             playerId: event.playerId,
             card: { suit: 'hidden', rank: 'hidden', faceUp: false },
@@ -142,31 +156,24 @@ class GameEngine {
       delay += 400;
     }
 
-    // After dealing, start betting turns
-    this.bettingComplete = false;
-    this.turnOrder = this.getActivePlayers()
-      .sort((a, b) => a.seatIndex - b.seatIndex)
-      .map(p => p.id);
-    this.currentTurnIndex = 0;
+    // Start Round 1
+    this.currentRound = 1;
+    this.startNewRound();
 
-    // Reset per-round betting state
-    for (const player of this.getActivePlayers()) {
-      player.currentBet = 0;
-    }
-    this.bettingSystem.currentBet = 0;
-
+    // Delay to let deal animations finish
     setTimeout(() => {
       this.broadcastGameState();
       this.startTurn();
     }, delay + 500);
   }
 
-  /**
-   * Phase 3: REVEAL + BLACKJACK
-   */
-  executeRevealPhase() {
-    const phase = this.phaseManager.nextPhase(); // -> 'reveal_blackjack'
-    this.broadcastFn('phase_change', { phase, message: 'BLACKJACK' });
+  // ═══════════════════════════════════════════════════════════════
+  //  Phase 3: REVEAL + Rounds 2-5 (Blackjack + Poker)
+  // ═══════════════════════════════════════════════════════════════
+
+  startRevealPhase() {
+    this.phaseManager.currentPhase = PHASES.REVEAL_BLACKJACK;
+    this.broadcastFn('phase_change', { phase: PHASES.REVEAL_BLACKJACK, message: 'BLACKJACK E REVELAÇÃO' });
 
     const alivePlayers = this.getAlivePlayers().filter(p => !p.folded);
     const { revealEvents, armDropEvents } = this.phaseManager.executePhase3_Reveal(alivePlayers);
@@ -178,37 +185,20 @@ class GameEngine {
 
     // Send hidden card reveal to card OWNERS only
     for (const event of revealEvents) {
-      // Check if player has image_processor upgrade (sees card in phase 2 already)
       const player = this.players.get(event.playerId);
       if (player) {
-        // Mark the hidden card as visible to owner
-        const hiddenCard = player.hand.find(c => !c.faceUp);
-        if (hiddenCard) {
-          hiddenCard.faceUp = true; // Now the owner can see it
-        }
         this.sendToFn(event.playerId, 'reveal_hidden_card', { card: event.card });
       }
     }
 
-    // Process round risks again for this phase
+    // Process round risks again
     for (const player of alivePlayers) {
       this.processRoundRisks(player);
     }
 
-    // Start blackjack + betting turns
-    this.bettingComplete = false;
-    this.cardActionsComplete = false;
-    this.turnOrder = this.getActivePlayers()
-      .filter(p => !p.folded)
-      .sort((a, b) => a.seatIndex - b.seatIndex)
-      .map(p => p.id);
-    this.currentTurnIndex = 0;
-
-    // Reset per-round betting
-    for (const player of this.getActivePlayers()) {
-      player.currentBet = 0;
-    }
-    this.bettingSystem.currentBet = 0;
+    // Start Round 2
+    this.currentRound = 2;
+    this.startNewRound();
 
     setTimeout(() => {
       this.broadcastGameState();
@@ -216,67 +206,80 @@ class GameEngine {
     }, 1500);
   }
 
+  // ═══════════════════════════════════════════════════════════════
+  //  Round Management
+  // ═══════════════════════════════════════════════════════════════
+
   /**
-   * Phase 4: SHOWDOWN
+   * Reset state for a new round within the current hand
    */
-  executeShowdownPhase() {
-    const phase = this.phaseManager.nextPhase(); // -> 'showdown'
-    this.broadcastFn('phase_change', { phase, message: 'RESULTADO' });
+  startNewRound() {
+    this.turnsTakenThisRound = 0;
+    this.anyRaiseThisRound = false;
+    this.anyHitThisRound = false;
+    this.currentPlayerDidBet = false;
+    this.raisesThisRound = 0; // Cap raises to 3 per round
 
-    const allPlayers = this.getAllPlayers();
-    const result = this.phaseManager.executePhase4_Showdown(allPlayers, this.bettingSystem);
+    // Reset per-round betting state
+    for (const player of this.getActivePlayers()) {
+      player.currentBet = 0;
+    }
+    this.bettingSystem.currentBet = 0;
 
-    // Broadcast showdown results
-    setTimeout(() => {
-      this.broadcastFn('showdown', {
-        results: result.results,
-        potDistribution: result.potDistribution
-      });
+    // Build turn order: active non-folded players, sorted by seat
+    const candidates = this.getActivePlayers()
+      .filter(p => !p.folded)
+      .sort((a, b) => a.seatIndex - b.seatIndex);
 
-      // Body loss events
-      if (result.bodyLossEvents) {
-        for (const event of result.bodyLossEvents) {
-          this.broadcastFn('notification', {
-            message: `${this.players.get(event.playerId)?.name || 'Jogador'} perdeu: ${BODY_PARTS[event.partId]?.name || event.partId}`,
-            type: 'danger'
-          });
-        }
-      }
+    // In rounds 2+, skip players who are already standing or busted
+    if (this.currentRound >= 2) {
+      this.turnOrder = candidates
+        .filter(p => !p.standing && calculateHandValue(p.hand) <= 21)
+        .map(p => p.id);
+    } else {
+      this.turnOrder = candidates.map(p => p.id);
+    }
 
-      // Death events
-      if (result.deathEvents) {
-        for (const death of result.deathEvents) {
-          this.broadcastFn('player_died', death);
-        }
-      }
-
-      // Move to shop phase after delay
-      setTimeout(() => this.executeShopPhase(), 3000);
-    }, 1000);
+    this.currentTurnIndex = 0;
   }
 
-  /**
-   * Phase 5: SHOP
-   */
-  executeShopPhase() {
-    const phase = this.phaseManager.nextPhase(); // -> 'shop'
-    this.broadcastFn('phase_change', { phase, message: 'MERCADO NEGRO' });
-    this.broadcastFn('shop_open', {});
-    this.playersReadyForNext.clear();
-    this.broadcastGameState();
-  }
+  // ═══════════════════════════════════════════════════════════════
+  //  Turn Management
+  // ═══════════════════════════════════════════════════════════════
 
   /**
-   * Start the current player's turn with timer
+   * Clear any existing timer
    */
-  startTurn() {
+  clearTurnTimer() {
     if (this.turnTimer) {
       clearTimeout(this.turnTimer);
       this.turnTimer = null;
+      this.turnTimerStart = null;
+    }
+  }
+
+  /**
+   * Start the current player's turn
+   */
+  startTurn() {
+    this.clearTurnTimer();
+    this.currentPlayerDidBet = false;
+
+    const activePlayers = this.getActivePlayers().filter(p => !p.folded);
+    if (activePlayers.length <= 1) {
+      this.endCurrentRound();
+      return;
     }
 
-    // Skip folded/dead/standing players
+    // ── Check if this round is complete ──
+    if (this.isRoundComplete(activePlayers)) {
+      this.endCurrentRound();
+      return;
+    }
+
+    // ── Find next valid player ──
     let attempts = 0;
+    let currentPlayer = null;
     while (attempts < this.turnOrder.length) {
       const player = this.getCurrentTurnPlayer();
       if (!player || !player.alive || player.folded) {
@@ -284,26 +287,28 @@ class GameEngine {
         attempts++;
         continue;
       }
-      // In phase 3, skip players who are standing (for card actions)
-      if (this.phaseManager.getCurrentPhase() === PHASES.REVEAL_BLACKJACK && player.standing) {
-        this.currentTurnIndex++;
-        attempts++;
-        continue;
+      // In rounds 2+, check if we should skip standing/busted players
+      if (this.currentRound >= 2) {
+        const busted = calculateHandValue(player.hand) > 21;
+        const owesMoney = this.bettingSystem.currentBet > player.currentBet;
+        
+        // Skip if busted. If standing, skip ONLY if they don't owe money
+        if (busted || (player.standing && !owesMoney)) {
+          this.currentTurnIndex++;
+          attempts++;
+          continue;
+        }
       }
+      currentPlayer = player;
       break;
     }
 
-    if (attempts >= this.turnOrder.length) {
-      // All players have acted — end this betting/card round
+    if (!currentPlayer || attempts >= this.turnOrder.length) {
       this.endCurrentRound();
       return;
     }
 
-    const currentPlayer = this.getCurrentTurnPlayer();
-    if (!currentPlayer) {
-      this.endCurrentRound();
-      return;
-    }
+    this.turnsTakenThisRound++;
 
     // Send turn notification
     const validActions = this.getValidActions(currentPlayer.id);
@@ -311,7 +316,8 @@ class GameEngine {
       validActions,
       minRaise: this.bettingSystem.currentBet + 10,
       maxRaise: currentPlayer.money,
-      timeLeft: TURN_TIMEOUT
+      timeLeft: TURN_TIMEOUT,
+      currentRound: this.currentRound
     });
 
     this.broadcastFn('timer_update', {
@@ -321,7 +327,7 @@ class GameEngine {
 
     this.broadcastGameState();
 
-    // Set 20-second timer
+    // Set turn timer
     this.turnTimerStart = Date.now();
     this.turnTimer = setTimeout(() => {
       this.handleTimeout(currentPlayer.id);
@@ -329,30 +335,47 @@ class GameEngine {
   }
 
   /**
-   * Handle turn timeout — auto Call/Check or Stand
+   * Check if the current round is complete
+   */
+  isRoundComplete(activePlayers) {
+    const playersStillActing = activePlayers.filter(p => {
+      // Busted players don't act
+      if (calculateHandValue(p.hand) > 21) return false;
+      // If round 2+, and they are standing, they only act if they owe money
+      if (this.currentRound >= 2 && p.standing) {
+        return this.bettingSystem.currentBet > p.currentBet && p.money > 0;
+      }
+      return true;
+    });
+
+    if (playersStillActing.length === 0) return true;
+
+    // Everyone must have taken at least one turn AND all bets must be matched
+    const highestBet = this.bettingSystem.currentBet;
+    const allMatched = activePlayers.every(
+      p => p.currentBet === highestBet || p.money === 0 || p.folded
+    );
+
+    return allMatched && this.turnsTakenThisRound >= playersStillActing.length;
+  }
+
+  /**
+   * Handle turn timeout — auto-action
    */
   handleTimeout(playerId) {
     const player = this.players.get(playerId);
     if (!player) return;
 
-    const phase = this.phaseManager.getCurrentPhase();
-
-    if (phase === PHASES.BLIND_BETTING) {
-      // Auto-Call if there's a bet, otherwise Check
+    if (this.currentRound === 1) {
+      // Round 1: auto check or call
       if (this.bettingSystem.currentBet > player.currentBet) {
         this.handleBetAction(playerId, 'call', 0);
       } else {
         this.handleBetAction(playerId, 'check', 0);
       }
-    } else if (phase === PHASES.REVEAL_BLACKJACK) {
-      // Auto-Stand for card action
-      if (!player.standing) {
-        this.handleCardAction(playerId, 'stand');
-      } else if (this.bettingSystem.currentBet > player.currentBet) {
-        this.handleBetAction(playerId, 'call', 0);
-      } else {
-        this.handleBetAction(playerId, 'check', 0);
-      }
+    } else {
+      // Rounds 2+: auto stand (passes turn)
+      this.handleCardAction(playerId, 'stand');
     }
 
     this.broadcastFn('notification', {
@@ -361,33 +384,34 @@ class GameEngine {
     });
   }
 
-  /**
-   * Get valid actions for a player based on current phase
-   */
+  // ═══════════════════════════════════════════════════════════════
+  //  Valid Actions
+  // ═══════════════════════════════════════════════════════════════
+
   getValidActions(playerId) {
     const player = this.players.get(playerId);
     if (!player || !player.alive || player.folded) return [];
 
-    const phase = this.phaseManager.getCurrentPhase();
     const actions = [];
+    const owesMoney = this.bettingSystem.currentBet > player.currentBet;
 
-    if (phase === PHASES.BLIND_BETTING || phase === PHASES.REVEAL_BLACKJACK) {
-      // Betting actions
-      if (this.bettingSystem.currentBet > player.currentBet) {
+    // ── Poker actions (only if haven't bet yet this turn) ──
+    if (!this.currentPlayerDidBet) {
+      if (owesMoney) {
         actions.push('call');
         actions.push('fold');
-        if (player.canRaise() && player.money > (this.bettingSystem.currentBet - player.currentBet)) {
+        if (player.money > (this.bettingSystem.currentBet - player.currentBet) && this.raisesThisRound < 3) {
           actions.push('raise');
         }
       } else {
         actions.push('check');
-        if (player.canRaise() && player.money > 0) {
+        if (player.money > 0 && this.raisesThisRound < 3) {
           actions.push('raise');
         }
         actions.push('fold');
       }
 
-      // Body/life bet options during betting phases
+      // Body/life bet options
       const fleshParts = player.bodyParts.getFleshParts();
       if (fleshParts.length > 0) {
         actions.push('bet_body');
@@ -397,9 +421,14 @@ class GameEngine {
       }
     }
 
-    if (phase === PHASES.REVEAL_BLACKJACK && !player.standing) {
-      actions.push('hit');
-      actions.push('stand');
+    // ── Blackjack actions (only in rounds 2+) ──
+    const handValue = calculateHandValue(player.hand);
+    if (this.currentRound >= 2 && !player.standing && handValue <= 21) {
+      // Can only hit/stand if debts are paid (or just paid this turn)
+      if (!owesMoney || this.currentPlayerDidBet) {
+        actions.push('hit');
+        actions.push('stand');
+      }
     }
 
     // Ability actions
@@ -410,27 +439,18 @@ class GameEngine {
     return actions;
   }
 
-  /**
-   * Check if player has any usable abilities
-   */
   hasUsableAbilities(player) {
-    const bp = player.bodyParts;
-    if (bp.hasUpgrade('xray_vision') && !player.usedAbilities.xray) return true;
-    if (bp.hasUpgrade('secret_compartment') && !player.usedAbilities.secret_compartment) return true;
-    if (bp.hasUpgrade('ultrasonic_hearing') && !player.usedAbilities.ultrasonic) return true;
-    if (bp.hasUpgrade('voice_synth') && !player.usedAbilities.voice_synth) return true;
-    if (bp.hackerModule && !player.usedAbilities.hacker) return true;
-    return false;
+    return AbilityManager.hasUsableAbilities(player);
   }
 
-  /**
-   * Handle a player's action
-   */
+  // ═══════════════════════════════════════════════════════════════
+  //  Player Action Router
+  // ═══════════════════════════════════════════════════════════════
+
   handlePlayerAction(playerId, action, data) {
     const player = this.players.get(playerId);
     if (!player || !player.alive) return;
 
-    // Verify it's this player's turn (for turn-based actions)
     const currentPlayer = this.getCurrentTurnPlayer();
     const isTurn = currentPlayer && currentPlayer.id === playerId;
 
@@ -450,6 +470,9 @@ class GameEngine {
       case 'use_ability':
         this.processAbility(playerId, data.abilityId, data.targetId);
         break;
+      case 'cash_out':
+        this.handleCashOut(playerId);
+        break;
       case 'shop_sell':
         this.handleShopSell(playerId, data.partId);
         break;
@@ -462,14 +485,15 @@ class GameEngine {
     }
   }
 
-  /**
-   * Handle betting action (raise, check, call, fold)
-   */
+  // ═══════════════════════════════════════════════════════════════
+  //  Betting Actions
+  // ═══════════════════════════════════════════════════════════════
+
   handleBetAction(playerId, action, amount) {
     const player = this.players.get(playerId);
     if (!player) return;
 
-    clearTimeout(this.turnTimer);
+    this.clearTurnTimer();
 
     let actionResult;
 
@@ -477,17 +501,18 @@ class GameEngine {
       case 'raise': {
         const result = this.bettingSystem.raise(player, amount || 0);
         if (!result.success) {
-          // If eardrums debuff: silently convert failed raise to call
           if (player.bodyParts.getStatus('eardrums') === 'missing') {
             actionResult = this.bettingSystem.call(player);
             actionResult.silentConvert = true;
           } else {
             this.sendToFn(playerId, 'notification', { message: result.message, type: 'warning' });
-            this.startTurn(); // re-start turn
+            this.startTurn(); // Retry turn, don't advance
             return;
           }
         } else {
           actionResult = result;
+          this.anyRaiseThisRound = true;
+          this.raisesThisRound++;
         }
         break;
       }
@@ -517,7 +542,7 @@ class GameEngine {
         return;
     }
 
-    // Broadcast the action
+    // Broadcast the action result
     this.broadcastFn('pot_update', {
       pot: this.bettingSystem.pot,
       lastAction: {
@@ -532,33 +557,64 @@ class GameEngine {
       type: 'info'
     });
 
-    // Check if only one player left (everyone else folded)
+    // Check if only one player left
     const activePlayers = this.getActivePlayers();
     if (activePlayers.length <= 1) {
-      // Skip to showdown
-      clearTimeout(this.turnTimer);
+      this.clearTurnTimer();
       this.executeShowdownPhase();
       return;
     }
 
-    // Advance to next turn
-    this.currentTurnIndex++;
-    this.startTurn();
+    // ── Turn advancement logic ──
+    if (this.currentRound === 1) {
+      // Round 1: poker actions pass the turn
+      this.currentTurnIndex++;
+      this.startTurn();
+    } else {
+      // Rounds 2+: poker actions do NOT pass the turn
+      // Mark that this player made a bet, then re-show actions
+      // (they still need to hit or stand to end their turn)
+      this.currentPlayerDidBet = true;
+      if (action === 'fold' || player.standing) {
+        // Fold always ends the turn. If player is standing, their turn also ends immediately!
+        this.currentTurnIndex++;
+        this.startTurn();
+      } else {
+        // Re-send the turn prompt (player still needs to hit/stand)
+        const validActions = this.getValidActions(playerId);
+        this.sendToFn(playerId, 'your_turn', {
+          validActions,
+          minRaise: this.bettingSystem.currentBet + 10,
+          maxRaise: player.money,
+          timeLeft: TURN_TIMEOUT,
+          currentRound: this.currentRound
+        });
+        this.broadcastGameState();
+
+        // Reset timer for the card action
+        this.turnTimerStart = Date.now();
+        this.turnTimer = setTimeout(() => {
+          this.handleTimeout(playerId);
+        }, TURN_TIMEOUT);
+      }
+    }
   }
 
-  /**
-   * Handle card action (hit, stand)
-   */
+  // ═══════════════════════════════════════════════════════════════
+  //  Card Actions (Hit / Stand)
+  // ═══════════════════════════════════════════════════════════════
+
   handleCardAction(playerId, action) {
     const player = this.players.get(playerId);
     if (!player) return;
 
-    clearTimeout(this.turnTimer);
+    this.clearTurnTimer();
 
     if (action === 'hit') {
       const card = this.deck.draw();
       card.faceUp = true;
       player.hand.push(card);
+      this.anyHitThisRound = true;
 
       this.broadcastFn('card_dealt', {
         playerId,
@@ -568,21 +624,19 @@ class GameEngine {
 
       const handValue = calculateHandValue(player.hand);
 
-      // Check if busted
       if (handValue > 21) {
-        player.standing = true; // Can't act anymore
+        player.standing = true;
         this.broadcastFn('notification', {
           message: `${player.name} ESTOUROU com ${handValue}!`,
           type: 'danger'
         });
       }
 
-      // Check ultrasonic hearing trigger for opponents
-      if (handValue >= 12 && handValue <= 16 || handValue > 21) {
+      // Trigger ultrasonic hearing for opponents
+      if ((handValue >= 12 && handValue <= 16) || handValue > 21) {
         this.triggerUltrasonicHearing(playerId, handValue);
       }
 
-      // Check if natural 21
       if (handValue === 21) {
         player.standing = true;
         this.broadcastFn('notification', {
@@ -590,7 +644,6 @@ class GameEngine {
           type: 'success'
         });
       }
-
     } else if (action === 'stand') {
       player.standing = true;
       this.broadcastFn('notification', {
@@ -599,15 +652,15 @@ class GameEngine {
       });
     }
 
-    // In phase 3, after card action, also do betting
-    // Move to next turn
+    // Card action always passes the turn in rounds 2+
     this.currentTurnIndex++;
     this.startTurn();
   }
 
-  /**
-   * Handle body part bet
-   */
+  // ═══════════════════════════════════════════════════════════════
+  //  Body & Life Bets
+  // ═══════════════════════════════════════════════════════════════
+
   handleBodyBet(playerId, partId) {
     const player = this.players.get(playerId);
     if (!player) return;
@@ -628,9 +681,6 @@ class GameEngine {
     }
   }
 
-  /**
-   * Handle life bet
-   */
   handleLifeBet(playerId) {
     const player = this.players.get(playerId);
     if (!player) return;
@@ -651,9 +701,10 @@ class GameEngine {
     }
   }
 
-  /**
-   * Handle shop sell
-   */
+  // ═══════════════════════════════════════════════════════════════
+  //  Shop Actions
+  // ═══════════════════════════════════════════════════════════════
+
   handleShopSell(playerId, partId) {
     if (this.phaseManager.getCurrentPhase() !== PHASES.SHOP) return;
 
@@ -665,15 +716,12 @@ class GameEngine {
       success: result.success,
       action: 'sell',
       item: partId,
-      message: result.message,
+      message: result.error || result.message,
       money: player.money
     });
     this.broadcastGameState();
   }
 
-  /**
-   * Handle shop buy
-   */
   handleShopBuy(playerId, itemType, itemId) {
     if (this.phaseManager.getCurrentPhase() !== PHASES.SHOP) return;
 
@@ -702,21 +750,40 @@ class GameEngine {
       success: result.success,
       action: 'buy',
       item: itemId,
-      message: result.message,
+      message: result.error || result.message,
       money: player.money
     });
     this.broadcastGameState();
   }
 
-  /**
-   * Handle player ready for next round
-   */
+  handleCashOut(playerId) {
+    if (this.phaseManager.getCurrentPhase() !== PHASES.SHOP) return;
+
+    const player = this.players.get(playerId);
+    if (!player) return;
+
+    const target = 0.9 * STARTING_MONEY * (this.sessionPlayerCount || 1);
+
+    if (player.money >= target) {
+      this.broadcastFn('notification', {
+        message: `🔥 ${player.name} PAGOU O AGIOTA COM $${player.money} E VENCEU A SESSÃO! 🔥`,
+        type: 'success'
+      });
+      this.broadcastFn('game_over', {
+        reason: `${player.name} pagou a dívida! Os capangas do agiota vieram cobrar o resto de vocês...`,
+        winnerId: playerId
+      });
+      this.gameStarted = false;
+      this.clearTurnTimer();
+      this.playersReadyForNext.clear();
+    }
+  }
+
   handleReadyNext(playerId) {
     this.playersReadyForNext.add(playerId);
 
     const alivePlayers = this.getAlivePlayers();
     if (this.playersReadyForNext.size >= alivePlayers.length) {
-      // All alive players ready — start new match
       if (alivePlayers.length >= 1) {
         this.startMatch();
       }
@@ -728,137 +795,149 @@ class GameEngine {
     }
   }
 
-  /**
-   * Process ability usage
-   */
-  processAbility(playerId, abilityId, targetId) {
-    const player = this.players.get(playerId);
-    if (!player) return;
+  // ═══════════════════════════════════════════════════════════════
+  //  Showdown
+  // ═══════════════════════════════════════════════════════════════
 
-    switch (abilityId) {
-      case 'xray_vision': {
-        if (player.usedAbilities.xray) {
-          this.sendToFn(playerId, 'ability_result', { success: false, abilityId, message: 'Já usou esta rodada' });
-          return;
+  executeShowdownPhase() {
+    this.phaseManager.currentPhase = PHASES.SHOWDOWN;
+    this.broadcastFn('phase_change', { phase: PHASES.SHOWDOWN, message: 'RESULTADO' });
+
+    const allPlayers = this.getAllPlayers();
+
+    // Reveal all cards
+    for (const player of allPlayers) {
+      if (player.alive && !player.folded) {
+        for (const card of player.hand) {
+          card.faceUp = true;
         }
-        // Reveal next card from deck
-        const nextCard = this.deck.peek();
-        player.usedAbilities.xray = true;
-        this.sendToFn(playerId, 'ability_result', {
-          success: true, abilityId,
-          data: { card: nextCard ? { suit: nextCard.suit, rank: nextCard.rank } : null },
-          message: nextCard ? `Próxima carta: ${nextCard.rank} de ${nextCard.suit}` : 'Baralho vazio'
-        });
-        break;
       }
-      case 'secret_compartment': {
-        if (player.usedAbilities.secret_compartment) {
-          this.sendToFn(playerId, 'ability_result', { success: false, abilityId, message: 'Já usou esta rodada' });
-          return;
-        }
-        // Swap hidden card with random from deck
-        const hiddenIdx = player.hand.findIndex(c => !c.faceUp);
-        if (hiddenIdx >= 0 && this.deck.remaining() > 0) {
-          const oldCard = player.hand[hiddenIdx];
-          const newCard = this.deck.draw();
-          newCard.faceUp = oldCard.faceUp;
-          player.hand[hiddenIdx] = newCard;
-          // Put old card back in deck
-          this.deck.addCard(oldCard);
-          player.usedAbilities.secret_compartment = true;
-          this.sendToFn(playerId, 'ability_result', {
-            success: true, abilityId,
-            data: { card: { suit: newCard.suit, rank: newCard.rank } },
-            message: `Carta trocada! Nova carta: ${newCard.rank}`
-          });
-          this.sendToFn(playerId, 'reveal_hidden_card', {
-            card: { suit: newCard.suit, rank: newCard.rank }
-          });
-        }
-        break;
-      }
-      case 'ultrasonic_hearing': {
-        // Passive ability — triggered automatically
-        this.sendToFn(playerId, 'ability_result', {
-          success: false, abilityId, message: 'Habilidade passiva — ativada automaticamente'
-        });
-        break;
-      }
-      case 'voice_synth': {
-        if (player.usedAbilities.voice_synth) {
-          this.sendToFn(playerId, 'ability_result', { success: false, abilityId, message: 'Já usou esta rodada' });
-          return;
-        }
-        // Force next player to check
-        const nextIdx = (this.currentTurnIndex + 1) % this.turnOrder.length;
-        const nextPlayerId = this.turnOrder[nextIdx];
-        const nextPlayer = this.players.get(nextPlayerId);
-        if (nextPlayer && !nextPlayer.folded && !nextPlayer.standing) {
-          nextPlayer._forcedCheck = true;
-          player.usedAbilities.voice_synth = true;
+    }
+
+    const result = this.phaseManager.executePhase4_Showdown(allPlayers, this.bettingSystem);
+
+    setTimeout(() => {
+      this.broadcastFn('showdown', {
+        results: result.results,
+        potDistribution: result.potDistribution
+      });
+
+      if (result.bodyLossEvents) {
+        for (const event of result.bodyLossEvents) {
           this.broadcastFn('notification', {
-            message: `${player.name} usou o Sintetizador de Voz! ${nextPlayer.name} será forçado a Passar.`,
-            type: 'warning'
-          });
-          this.sendToFn(playerId, 'ability_result', { success: true, abilityId, message: 'Próximo jogador forçado a Passar' });
-        }
-        break;
-      }
-      case 'hacker_module': {
-        if (player.usedAbilities.hacker || !targetId) {
-          this.sendToFn(playerId, 'ability_result', { success: false, abilityId, message: 'Uso inválido' });
-          return;
-        }
-        const target = this.players.get(targetId);
-        if (target) {
-          target.disabledProsthetics = target.bodyParts.getProsthetics().map(p => p.id);
-          player.usedAbilities.hacker = true;
-          this.broadcastFn('notification', {
-            message: `${player.name} hackeou ${target.name}! Todas as próteses desativadas esta partida.`,
+            message: `${this.players.get(event.playerId)?.name || 'Jogador'} perdeu: ${BODY_PARTS[event.partId]?.name || event.partId}`,
             type: 'danger'
           });
-          this.broadcastFn('glitch_event', {
-            playerId: targetId,
-            type: 'glitch_disable',
-            message: 'SISTEMA HACKEADO — PRÓTESES OFFLINE'
-          });
-          this.sendToFn(playerId, 'ability_result', { success: true, abilityId, message: `${target.name} hackeado!` });
         }
-        break;
       }
+
+      if (result.deathEvents) {
+        for (const death of result.deathEvents) {
+          this.broadcastFn('player_died', death);
+        }
+      }
+
+      // Broadcast final state with all cards revealed
+      this.broadcastGameState();
+
+      setTimeout(() => this.executeShopPhase(), 3000);
+    }, 1000);
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  //  Shop Phase
+  // ═══════════════════════════════════════════════════════════════
+
+  executeShopPhase() {
+    this.phaseManager.currentPhase = PHASES.SHOP;
+    this.broadcastFn('phase_change', { phase: PHASES.SHOP, message: 'MERCADO NEGRO' });
+    this.broadcastFn('shop_open', {});
+    this.playersReadyForNext.clear();
+    this.broadcastGameState();
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  //  End of Round — Advance to next round or showdown
+  // ═══════════════════════════════════════════════════════════════
+
+  endCurrentRound() {
+    this.clearTurnTimer();
+
+    const activePlayers = this.getActivePlayers().filter(p => !p.folded);
+
+    // Only 1 or 0 players left → showdown
+    if (activePlayers.length <= 1) {
+      setTimeout(() => this.executeShowdownPhase(), 1000);
+      return;
+    }
+
+    if (this.currentRound === 1) {
+      // Round 1 just finished → move to reveal phase (round 2)
+      setTimeout(() => this.startRevealPhase(), 1000);
+      return;
+    }
+
+    // Rounds 2+: check if all players have stood/busted
+    const allDone = activePlayers.every(p => p.standing || calculateHandValue(p.hand) > 21);
+
+    if (allDone) {
+      setTimeout(() => this.executeShowdownPhase(), 1000);
+      return;
+    }
+
+    // Check if game should end early: nobody raised AND nobody hit this round
+    if (!this.anyRaiseThisRound && !this.anyHitThisRound) {
+      // Stalemate — force showdown
+      this.broadcastFn('notification', {
+        message: 'Nenhum jogador apostou ou pediu carta — partida encerrada!',
+        type: 'warning'
+      });
+      setTimeout(() => this.executeShowdownPhase(), 1000);
+      return;
+    }
+
+    // Check max rounds
+    if (this.currentRound >= MAX_ROUNDS_PER_HAND) {
+      this.broadcastFn('notification', {
+        message: 'Limite de rodadas atingido — Showdown!',
+        type: 'warning'
+      });
+      setTimeout(() => this.executeShowdownPhase(), 1000);
+      return;
+    }
+
+    // Advance to next round
+    this.currentRound++;
+    this.startNewRound();
+
+    if (this.turnOrder.length > 0) {
+      this.broadcastGameState();
+      this.startTurn();
+    } else {
+      setTimeout(() => this.executeShowdownPhase(), 1000);
     }
   }
 
-  /**
-   * Trigger ultrasonic hearing for opponents who have the upgrade
-   */
+  // ═══════════════════════════════════════════════════════════════
+  //  Abilities
+  // ═══════════════════════════════════════════════════════════════
+
+  processAbility(playerId, abilityId, targetId) {
+    const player = this.players.get(playerId);
+    AbilityManager.processAbility(player, abilityId, targetId, this);
+  }
+
   triggerUltrasonicHearing(targetPlayerId, handValue) {
-    for (const player of this.players.values()) {
-      if (player.id === targetPlayerId) continue;
-      if (!player.alive || player.folded) continue;
-
-      // Check if player has ultrasonic hearing upgrade and hasn't used it
-      if (player.bodyParts.hasUpgrade('ultrasonic_hearing') && !player.usedAbilities.ultrasonic) {
-        // Check if target has adrenaline injector (counters this)
-        const target = this.players.get(targetPlayerId);
-        if (target && target.bodyParts.adrenalineInjector) continue;
-
-        player.usedAbilities.ultrasonic = true;
-        this.sendToFn(player.id, 'heartbeat_alert', {
-          playerId: targetPlayerId,
-          duration: 3000
-        });
-      }
-    }
+    AbilityManager.triggerUltrasonicHearing(this, targetPlayerId, handValue);
   }
 
-  /**
-   * Process round risks (spasm, glitch)
-   */
+  // ═══════════════════════════════════════════════════════════════
+  //  Round Risks (Spasm, Glitch)
+  // ═══════════════════════════════════════════════════════════════
+
   processRoundRisks(player) {
     const risks = RiskEngine.processRoundRisks(player);
 
-    // Handle spasms
     if (risks.spasm) {
       const spasmAction = risks.spasm.action;
       this.broadcastFn('glitch_event', {
@@ -869,7 +948,6 @@ class GameEngine {
         message: `ESPASMO CIBERNÉTICO — ${player.name} executou ação involuntária!`
       });
 
-      // Execute the forced action
       switch (spasmAction) {
         case 'raise_30pct': {
           const raiseAmount = Math.max(10, Math.floor(this.bettingSystem.pot * 0.3));
@@ -882,7 +960,7 @@ class GameEngine {
           this.bettingSystem.call(player);
           break;
         case 'hit': {
-          if (!player.standing && this.phaseManager.getCurrentPhase() === PHASES.REVEAL_BLACKJACK) {
+          if (!player.standing && this.currentRound >= 2) {
             const card = this.deck.draw();
             card.faceUp = true;
             player.hand.push(card);
@@ -900,7 +978,6 @@ class GameEngine {
       }
     }
 
-    // Handle glitches (disable prosthetics)
     if (risks.glitches && risks.glitches.length > 0) {
       player.disabledProsthetics = player.disabledProsthetics || [];
       for (const partId of risks.glitches) {
@@ -917,58 +994,23 @@ class GameEngine {
     }
   }
 
-  /**
-   * End the current round and advance to next phase
-   */
-  endCurrentRound() {
-    clearTimeout(this.turnTimer);
-
-    const phase = this.phaseManager.getCurrentPhase();
-
-    if (phase === PHASES.BLIND_BETTING) {
-      // Move to Phase 3: Reveal + Blackjack
-      setTimeout(() => this.executeRevealPhase(), 1000);
-    } else if (phase === PHASES.REVEAL_BLACKJACK) {
-      // Check if all players have stood or busted
-      const activePlayers = this.getActivePlayers().filter(p => !p.folded);
-      const allDone = activePlayers.every(p => p.standing || calculateHandValue(p.hand) > 21);
-
-      if (allDone) {
-        // Move to showdown
-        setTimeout(() => this.executeShowdownPhase(), 1000);
-      } else {
-        // Another round of turns
-        this.currentTurnIndex = 0;
-        this.turnOrder = activePlayers
-          .filter(p => !p.standing && calculateHandValue(p.hand) <= 21)
-          .sort((a, b) => a.seatIndex - b.seatIndex)
-          .map(p => p.id);
-        if (this.turnOrder.length > 0) {
-          this.startTurn();
-        } else {
-          setTimeout(() => this.executeShowdownPhase(), 1000);
-        }
-      }
-    }
-  }
+  // ═══════════════════════════════════════════════════════════════
+  //  State Broadcasting
+  // ═══════════════════════════════════════════════════════════════
 
   /**
-   * Broadcast sanitized game state to all players
+   * Broadcast sanitized game state to all players.
+   * Each player gets their own personalized view.
    */
   broadcastGameState() {
     const phase = this.phaseManager.getCurrentPhase();
     const currentPlayer = this.getCurrentTurnPlayer();
 
-    for (const [playerId, player] of this.players) {
+    for (const [playerId] of this.players) {
       const players = [];
       for (const [otherId, otherPlayer] of this.players) {
-        if (otherId === playerId) {
-          // Send full state to self
-          players.push(this.getPlayerState(otherPlayer, true));
-        } else {
-          // Send sanitized state to opponents
-          players.push(this.getPlayerState(otherPlayer, false));
-        }
+        const isSelf = otherId === playerId;
+        players.push(this.getPlayerState(otherPlayer, isSelf));
       }
 
       this.sendToFn(playerId, 'game_state', {
@@ -977,23 +1019,49 @@ class GameEngine {
         currentBet: this.bettingSystem.currentBet,
         players,
         turnPlayerId: currentPlayer ? currentPlayer.id : null,
-        turnTimeLeft: this.turnTimerStart ? Math.max(0, TURN_TIMEOUT - (Date.now() - this.turnTimerStart)) : 0
+        turnTimeLeft: this.turnTimerStart ? Math.max(0, TURN_TIMEOUT - (Date.now() - this.turnTimerStart)) : 0,
+        sessionPlayerCount: this.sessionPlayerCount || this.players.size,
+        currentRound: this.currentRound,
+        maxRounds: MAX_ROUNDS_PER_HAND
       });
     }
   }
 
   /**
-   * Get player state for transmission
+   * Get sanitized player state for transmission.
+   * 
+   * Card visibility rules:
+   * - Face-up cards (public): always show suit/rank to everyone
+   * - Face-down cards (secret): show hidden data to opponents, show real data to owner only in reveal phase or later
+   * - Showdown: all cards are revealed to everyone
    */
   getPlayerState(player, isSelf) {
+    const currentPhase = this.phaseManager ? this.phaseManager.getCurrentPhase() : 'waiting';
+    const isShowdownOrLater = currentPhase === PHASES.SHOWDOWN || currentPhase === PHASES.SHOP;
+    const isRevealPhaseOrLater = currentPhase === PHASES.REVEAL_BLACKJACK || isShowdownOrLater;
+
     const hand = player.hand.map(card => {
-      if (isSelf || card.faceUp) {
-        return { suit: card.suit, rank: card.rank, faceUp: card.faceUp };
+      // During showdown/shop, all cards are visible to everyone
+      if (isShowdownOrLater) {
+        return { suit: card.suit, rank: card.rank, faceUp: true };
       }
+
+      // Public cards (faceUp=true on server) are visible to everyone
+      if (card.faceUp) {
+        return { suit: card.suit, rank: card.rank, faceUp: true };
+      }
+
+      // Private cards (faceUp=false): only the owner sees them, and only in reveal phase+
+      if (isSelf && isRevealPhaseOrLater) {
+        return { suit: card.suit, rank: card.rank, faceUp: true };
+      }
+
+      // Everything else: hidden
       return { suit: 'hidden', rank: 'hidden', faceUp: false };
     });
 
-    const handValue = isSelf ? calculateHandValue(player.hand) : null;
+    // Hand value: only send to self (or during showdown to everyone)
+    const handValue = (isSelf || isShowdownOrLater) ? calculateHandValue(player.hand) : null;
 
     return {
       id: player.id,
@@ -1020,9 +1088,10 @@ class GameEngine {
     };
   }
 
-  /**
-   * Get human-readable action text
-   */
+  // ═══════════════════════════════════════════════════════════════
+  //  Utility
+  // ═══════════════════════════════════════════════════════════════
+
   getActionText(action, amount) {
     switch (action) {
       case 'raise': return `Aumentou $${amount}`;

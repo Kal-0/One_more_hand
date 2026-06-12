@@ -477,7 +477,7 @@
 
 .debuff-overlay.active {
   opacity: 0.92;
-  pointer-events: auto;
+  pointer-events: none;
 }
 
 #debuff-overlay-left {

@@ -1,114 +1,144 @@
 /**
  * cards.js — Card Rendering for One More Hand
  * Creates and animates pure CSS/HTML playing cards
+ * Uses BEM classes matching cards.css: .card-wrapper, .card__face, .card__back, etc.
  */
 
 window.CardManager = (() => {
 
   /**
-   * Create a card DOM element
+   * Create a full-size card element (for local player)
+   * Returns a .card-wrapper element containing .card with front/back faces
    */
   function createCardElement(card, faceUp = true) {
-    const el = document.createElement('div');
-    el.className = 'card';
+    const wrapper = document.createElement('div');
+    wrapper.className = 'card-wrapper';
 
+    const cardEl = document.createElement('div');
+    cardEl.className = 'card';
+
+    // If faceDown, rotate to show back
     if (!faceUp || !card || card.suit === 'hidden' || card.rank === 'hidden') {
-      el.classList.add('card-back');
-      el.innerHTML = `<div class="card-back-design"><div class="circuit-pattern"></div></div>`;
-      return el;
+      cardEl.classList.add('card--facedown');
     }
 
-    el.classList.add('card-face');
-    const color = SUIT_COLORS[card.suit] || '#fff';
-    const symbol = SUIT_SYMBOLS[card.suit] || '?';
+    // Suit modifier class for color
+    if (card && card.suit !== 'hidden') {
+      cardEl.classList.add(`card--${card.suit}`);
+    }
 
-    el.innerHTML = `
-      <div class="card-inner" style="color: ${color}">
-        <div class="card-corner card-corner-top">
-          <span class="card-rank">${card.rank}</span>
-          <span class="card-suit">${symbol}</span>
-        </div>
-        <div class="card-center">
-          <span class="card-suit-large">${symbol}</span>
-        </div>
-        <div class="card-corner card-corner-bottom">
-          <span class="card-rank">${card.rank}</span>
-          <span class="card-suit">${symbol}</span>
-        </div>
-      </div>
-    `;
+    // Face card modifier
+    if (card && ['J', 'Q', 'K'].includes(card.rank)) {
+      cardEl.classList.add('card--face-card');
+    }
 
-    return el;
+    // Front face
+    const front = document.createElement('div');
+    front.className = 'card__face card__front';
+
+    if (card && card.suit !== 'hidden' && card.rank !== 'hidden') {
+      const symbol = SUIT_SYMBOLS[card.suit] || '?';
+      front.innerHTML = `
+        <div class="card__corner card__corner--top">
+          <span class="card__rank">${card.rank}</span>
+          <span class="card__suit-small">${symbol}</span>
+        </div>
+        <div class="card__suit-center">${symbol}</div>
+        <div class="card__corner card__corner--bottom">
+          <span class="card__rank">${card.rank}</span>
+          <span class="card__suit-small">${symbol}</span>
+        </div>
+      `;
+    }
+
+    // Back face
+    const back = document.createElement('div');
+    back.className = 'card__face card__back';
+
+    cardEl.appendChild(front);
+    cardEl.appendChild(back);
+    wrapper.appendChild(cardEl);
+
+    return wrapper;
   }
 
   /**
-   * Create a mini card (for opponents)
+   * Create a mini card (for opponents) — smaller wrapper
    */
   function createMiniCard(card, faceUp = true) {
     const el = createCardElement(card, faceUp);
-    el.classList.add('card-mini');
+    el.classList.add('card-wrapper--sm');
     return el;
   }
 
   /**
-   * Flip a card element to reveal new card
+   * Flip a card element to reveal a new card (used for reveal_hidden_card)
    */
-  function flipCard(cardElement, newCard) {
-    if (!cardElement) return;
-    cardElement.classList.add('card-flipping');
+  function flipCard(wrapperElement, newCard) {
+    if (!wrapperElement) return;
+    const cardEl = wrapperElement.querySelector('.card');
+    if (!cardEl) return;
 
-    setTimeout(() => {
-      // Replace content
-      const color = SUIT_COLORS[newCard.suit] || '#fff';
+    // Update front face content
+    const front = cardEl.querySelector('.card__front');
+    if (front && newCard) {
       const symbol = SUIT_SYMBOLS[newCard.suit] || '?';
-
-      cardElement.classList.remove('card-back');
-      cardElement.classList.add('card-face');
-      cardElement.innerHTML = `
-        <div class="card-inner" style="color: ${color}">
-          <div class="card-corner card-corner-top">
-            <span class="card-rank">${newCard.rank}</span>
-            <span class="card-suit">${symbol}</span>
-          </div>
-          <div class="card-center">
-            <span class="card-suit-large">${symbol}</span>
-          </div>
-          <div class="card-corner card-corner-bottom">
-            <span class="card-rank">${newCard.rank}</span>
-            <span class="card-suit">${symbol}</span>
-          </div>
+      front.innerHTML = `
+        <div class="card__corner card__corner--top">
+          <span class="card__rank">${newCard.rank}</span>
+          <span class="card__suit-small">${symbol}</span>
+        </div>
+        <div class="card__suit-center">${symbol}</div>
+        <div class="card__corner card__corner--bottom">
+          <span class="card__rank">${newCard.rank}</span>
+          <span class="card__suit-small">${symbol}</span>
         </div>
       `;
-    }, 250); // Half of flip animation
+    }
+
+    // Add suit color class
+    if (newCard && newCard.suit !== 'hidden') {
+      cardEl.classList.add(`card--${newCard.suit}`);
+    }
+
+    // Flip from back to front
+    cardEl.classList.remove('card--facedown');
+    cardEl.classList.add('card--revealed');
 
     setTimeout(() => {
-      cardElement.classList.remove('card-flipping');
-    }, 500);
+      cardEl.classList.remove('card--revealed');
+    }, 600);
 
-    AudioManager.playFlip();
+    if (window.AudioManager) AudioManager.playFlip();
   }
 
   /**
-   * Deal a card with animation
+   * Deal a card with animation into a target container
    */
   function dealCard(targetContainer, card, faceUp, delay = 0) {
     setTimeout(() => {
       const el = createCardElement(card, faceUp);
-      el.classList.add('card-dealing');
+      const cardEl = el.querySelector('.card');
+      if (cardEl) cardEl.classList.add('card--dealing');
       targetContainer.appendChild(el);
-      AudioManager.playDeal();
+      if (window.AudioManager) AudioManager.playDeal();
 
-      setTimeout(() => el.classList.remove('card-dealing'), 500);
+      setTimeout(() => {
+        if (cardEl) cardEl.classList.remove('card--dealing');
+      }, 500);
     }, delay);
   }
 
   /**
    * Trigger card drop animation (arm malfunction)
    */
-  function dropCard(cardElement) {
-    if (!cardElement) return;
-    cardElement.classList.add('card-dropping');
-    setTimeout(() => cardElement.classList.remove('card-dropping'), 1000);
+  function dropCard(wrapperElement) {
+    if (!wrapperElement) return;
+    const cardEl = wrapperElement.querySelector('.card');
+    if (cardEl) {
+      cardEl.classList.add('card--dropping');
+      setTimeout(() => cardEl.classList.remove('card--dropping'), 1000);
+    }
   }
 
   /**
@@ -120,18 +150,36 @@ window.CardManager = (() => {
   }
 
   /**
-   * Build a hand display from array of cards
+   * Build a hand display from an array of cards
+   * isLocalPlayer: if true, the local player always sees their own cards face up
+   *                (the server controls what data is sent, so if it's hidden, it stays hidden)
    */
   function getHandDisplay(cards, isLocalPlayer = false) {
     const container = document.createElement('div');
-    container.className = 'hand-container';
+    container.className = 'hand hand--overlap';
+    if (!isLocalPlayer) container.classList.add('hand--overlap-sm');
 
     if (!cards || cards.length === 0) return container;
 
-    cards.forEach((card, i) => {
+    cards.forEach((card) => {
+      // The server already sanitizes card data:
+      // - For opponents: hidden cards have suit='hidden', rank='hidden', faceUp=false
+      // - For self: hidden cards show data only after reveal phase
+      const showFace = card.faceUp !== false && card.suit !== 'hidden';
+
       const cardEl = isLocalPlayer
-        ? createCardElement(card, card.faceUp !== false)
-        : createMiniCard(card, card.faceUp !== false);
+        ? createCardElement(card, showFace)
+        : createMiniCard(card, showFace);
+
+      // Add indicator for local player when a card is hidden from opponents
+      // (card is visible to us but originally dealt face-down)
+      if (isLocalPlayer && showFace && card.wasHidden) {
+        const indicator = document.createElement('div');
+        indicator.className = 'card-hidden-tag';
+        indicator.textContent = '🔒 Oculta';
+        cardEl.appendChild(indicator);
+      }
+
       container.appendChild(cardEl);
     });
 

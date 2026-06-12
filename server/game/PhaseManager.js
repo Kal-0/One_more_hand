@@ -67,9 +67,15 @@ class PhaseManager {
         player.money -= ANTE_COST;
         bettingSystem.pot += ANTE_COST;
       } else {
-        // Player can't afford ante — put in what they have
+        // Player can't afford ante — Game Over por Falência!
         bettingSystem.pot += player.money;
         player.money = 0;
+        player.alive = false;
+        deadPlayers.push({
+          playerId: player.id,
+          cause: `Game Over por Falência (não conseguiu pagar $${ANTE_COST})`,
+          chance: 0
+        });
       }
     }
 

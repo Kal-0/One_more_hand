@@ -241,6 +241,7 @@
     if (gameState.phase === PHASES.SHOP && ShopManager) {
       const localPlayer = gameState.players.find(p => p.id === localPlayerId);
       if (localPlayer) {
+        localPlayer.sessionPlayerCount = gameState.sessionPlayerCount;
         ShopManager.updatePlayerData(localPlayer);
       }
     }
@@ -261,7 +262,7 @@
     const playerMoney = localPlayer?.money || 0;
 
     if (GameRenderer) GameRenderer.updateActionPanel(validActions, currentBet, playerMoney);
-    if (HUDManager) HUDManager.startTimer(data.timeLeft || 20000);
+    if (HUDManager) HUDManager.startTimer(data.timeLeft || 60000);
 
     // Show ability buttons if applicable
     if (validActions.includes('use_ability') && localPlayer) {
@@ -410,6 +411,7 @@
   function handleShopOpen() {
     const localPlayer = gameState?.players.find(p => p.id === localPlayerId);
     if (localPlayer && ShopManager) {
+      localPlayer.sessionPlayerCount = gameState?.sessionPlayerCount;
       ShopManager.open(localPlayer, send);
     }
   }
@@ -575,6 +577,15 @@
       if (HUDManager) HUDManager.stopTimer();
     });
 
+    document.getElementById('btn-all-in')?.addEventListener('click', () => {
+      const maxAmount = parseInt(document.getElementById('raise-amount')?.max || 0);
+      if (maxAmount > 0) {
+        send('action_bet', { action: 'raise', amount: maxAmount });
+        myTurn = false;
+        if (GameRenderer) GameRenderer.hideActionPanel();
+        if (HUDManager) HUDManager.stopTimer();
+      }
+    });
     document.getElementById('btn-check')?.addEventListener('click', () => {
       send('action_bet', { action: 'check' });
       myTurn = false;
@@ -624,15 +635,14 @@
       }
     });
 
-    // Raise slider sync
-    const raiseSlider = document.getElementById('raise-slider');
+    // Ensure raise amount bounds
     const raiseAmount = document.getElementById('raise-amount');
-    if (raiseSlider && raiseAmount) {
-      raiseSlider.addEventListener('input', () => {
-        raiseAmount.value = raiseSlider.value;
-      });
+    if (raiseAmount) {
       raiseAmount.addEventListener('input', () => {
-        raiseSlider.value = raiseAmount.value;
+        const val = parseInt(raiseAmount.value, 10);
+        const max = parseInt(raiseAmount.max, 10);
+        const min = parseInt(raiseAmount.min, 10);
+        if (val > max) raiseAmount.value = max;
       });
     }
 
